@@ -48,7 +48,7 @@ python scripts/check_submission.py submission_Donbas_Solutions.csv --reference b
 закритого тесту невідомий. Раніша оцінка **36,33/75** мала спільне калібрування й
 інший поділ, тому порівнювати з нею не можна.
 
-[Попередній звіт CV](reports/cv_metrics.json) · [Аналіз даних](docs/eda_findings.uk.md) · [Перевірка CSV](docs/SUBMISSION.md) · [Чекліст здачі](docs/MANUAL.md) · [Слайди для локального перегляду](docs/presentation.uk.html)
+[Попередній звіт CV](reports/cv_metrics.json) · [Аналіз даних](docs/eda_findings.uk.md) · [Слайди для локального перегляду](docs/presentation.uk.html)
 
 Модель використовує лише таблицю організаторів. IRESite для Warm-up необов’язковий.
 Записів із нього не використовували. Його вплив на оцінку невідомий. [MIT](LICENSE) охоплює лише код.

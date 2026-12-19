@@ -1,12 +1,12 @@
 # Warm-up · Звіт
 
-[English version](README.md) · [Основне рішення](../README.uk.md) · [Дані](../data/README.uk.md) · [Перевірка CSV](../docs/SUBMISSION.md)
+[English version](README.md) · [Основне рішення](../README.uk.md) · [Дані](../data/README.uk.md)
 
 Артем (ArtemNCM) підготував звіт і зведені таблиці. До цього розділу увійшли матеріали з коміту `350d9a7` та виправлення аудиту з `0517677`. Основна модель використовує лише вихідну таблицю організаторів.
 
 **Статус Warm-up.** [Таблиця складу](composition.csv), описи обох вибірок, [графіки](distributions.png) та [зведена статистика](feature_stats.csv) готові. За уточненням команди, IRESite для Warm-up необов’язковий.
 
-[Умови хакатону](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026/tree/main/Task) · [Опис даних](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026) · [Чекліст здачі](../docs/MANUAL.md)
+[Умови хакатону](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026/tree/main/Task) · [Опис даних](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026)
 
 ## Результати для вихідної таблиці MPRA
 
