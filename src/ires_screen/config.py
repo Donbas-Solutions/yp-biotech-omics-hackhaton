@@ -1,0 +1,116 @@
+"""Typed, immutable configuration. Defaults here are mirrored in ``configs/default.yaml``."""
+
+from __future__ import annotations
+
+import dataclasses
+import typing
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from ires_screen.constants import DEFAULT_SEED
+
+
+@dataclass(frozen=True)
+class DataConfig:
+    train_path: str = "data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv"
+    template_path: str = "data/raw/KSEWinOmicsHackathon2026/Submission/submission_template.csv"
+
+
+@dataclass(frozen=True)
+class CVConfig:
+    #: Outer folds used for evaluation / out-of-fold calibration (grouped by identity cluster).
+    n_splits: int = 5
+    #: Inner folds used to build out-of-fold level-1 features for the stacker.
+    inner_splits: int = 5
+
+
+@dataclass(frozen=True)
+class KernelConfig:
+    """Spectrum-kernel ridge regression (level 1, sequence-similarity expert)."""
+
+    k: int = 6
+    power: float = 3.0
+    lam: float = 0.3
+
+
+@dataclass(frozen=True)
+class PoolConfig:
+    """Assay-pool discovery and classifier (level 1, batch-structure expert)."""
+
+    eps: float = 0.12
+    min_samples: int = 4
+    inactive_threshold: float = -1.5
+    min_pool_size: int = 5
+    max_iter: int = 150
+    learning_rate: float = 0.1
+    max_leaf_nodes: int = 8
+    min_samples_leaf: int = 3
+
+
+@dataclass(frozen=True)
+class StackConfig:
+    """Gradient-boosting stacker (level 2), one model per cell type."""
+
+    max_iter: int = 400
+    learning_rate: float = 0.04
+    max_leaf_nodes: int = 15
+    min_samples_leaf: int = 8
+    l2_regularization: float = 1.0
+
+
+@dataclass(frozen=True)
+class CalibrationConfig:
+    """Common-slope affine calibration (keeps S1, S2 and S4 intact, improves S3)."""
+
+    enabled: bool = True
+    slope_grid: tuple[float, ...] = (0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0)
+
+
+@dataclass(frozen=True)
+class Config:
+    seed: int = DEFAULT_SEED
+    data: DataConfig = field(default_factory=DataConfig)
+    cv: CVConfig = field(default_factory=CVConfig)
+    kernel: KernelConfig = field(default_factory=KernelConfig)
+    pools: PoolConfig = field(default_factory=PoolConfig)
+    stack: StackConfig = field(default_factory=StackConfig)
+    calibration: CalibrationConfig = field(default_factory=CalibrationConfig)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Config:
+        return _from_dict(cls, data)
+
+    @classmethod
+    def from_yaml(cls, path: str | Path) -> Config:
+        with open(path, encoding="utf-8") as fh:
+            return cls.from_dict(yaml.safe_load(fh) or {})
+
+    def to_dict(self) -> dict[str, Any]:
+        return dataclasses.asdict(self)
+
+
+def _from_dict(cls: type, data: Mapping[str, Any]) -> Any:
+    """Build a (nested) dataclass from a mapping; unknown keys are an error (catches typos)."""
+    fields = {f.name for f in dataclasses.fields(cls)}
+    unknown = set(data) - fields
+    if unknown:
+        raise ValueError(f"Unknown keys for {cls.__name__}: {sorted(unknown)}")
+    hints = typing.get_type_hints(cls)
+    kwargs: dict[str, Any] = {}
+    for name, value in data.items():
+        hint = hints[name]
+        if dataclasses.is_dataclass(hint) and isinstance(value, Mapping):
+            value = _from_dict(hint, value)
+        elif typing.get_origin(hint) is tuple and isinstance(value, list | tuple):
+            value = tuple(value)
+        kwargs[name] = value
+    return cls(**kwargs)
+
+
+def load_config(path: str | Path | None) -> Config:
+    """Load a YAML config, or return the built-in defaults when ``path`` is None."""
+    return Config() if path is None else Config.from_yaml(path)
