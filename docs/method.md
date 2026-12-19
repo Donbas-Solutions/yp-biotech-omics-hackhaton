@@ -1,203 +1,130 @@
-# Method and validation results
+# Method
 
-[Українська версія](method.uk.md) · [Main solution](../README.md) · [Data analysis](eda_findings.md)
+[Українська](method.uk.md) · [Documentation index](README.md) · [Ensemble](ensemble.md) · [Validation](validation.md)
 
-## Method
+The submitted model is an [ensemble](ensemble.md) of two models. This page describes the first one, the
+kernel/pool stack, and the features it reads. The tree heads, the blend and the calibration of the ensemble
+are on the [ensemble page](ensemble.md). Scores are on the [validation page](validation.md).
 
-The submitted model is an [ensemble](ensemble.md) of two models. Their z-scored out-of-fold scores are averaged
-50/50 and calibrated once.
+## Overview
 
-```
-sequence ──┬─ kernel/pool stack (below) ───────────────────────┐
-           └─ tree heads: boosting + random forest on 89       ├─ 50/50 blend ─ one calibration ─ 2**x ─ ratio
-              composition, motif and ViennaRNA features ───────┘
-```
+The kernel/pool stack predicts log2 activity relative to the PV IRES for each cell type. It works in two levels.
+Level 1 has two experts that look at the sequence in different ways. Level 2 combines their predictions with a
+few global features.
 
-* The [tree heads](../src/ires_screen/trees/model.py) are gradient boosting and a random forest per cell type on
-  89 features of composition, motifs, end regions and ViennaRNA structure (MFE, partition function, base-pair
-  probabilities, helix and loop statistics).
-  A "full range" head and a head clipped at log2 = -1 are averaged. Settings: the `trees:` section of
-  [configs/default.yaml](../configs/default.yaml).
-
-The kernel/pool stack in detail:
-
-```
-sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────────┐ level-1 experts, out-of-fold
-           ├─ pool model: expected background offsets ────────┤ (inner cluster-grouped CV)
-           │    (basic, k-mer and 63 element descriptors)     │
-           └─ [length, GC, #ATG] ─────────────────────────────┤
-                                                              ▼
-                           gradient boosting, one per cell type (level 2)
-                                                              ▼
-       blend with a kernel model trained on true actives only (small weight, chosen out-of-fold)
-                                                              ▼
-                  common-slope affine calibration (shared slope, per-cell intercept)
-                                                              ▼
-                              log2 prediction  ->  2**x  ->  ratio
+```mermaid
+flowchart TB
+    S[Sequence] --> B["3 basic features<br/>length, GC, ATG count"]
+    S --> K["Spectrum-kernel ridge<br/>6-mers, cosine to the power 3"]
+    S --> P["Assay-pool model<br/>basic features, 1 to 3-mer frequencies,<br/>63 element descriptors, neighbour votes"]
+    K --> L2["Level 2<br/>gradient boosting per cell type"]
+    P -->|expected pool offsets| L2
+    B --> L2
+    S --> A["Actives-only head<br/>kernel ridge on log2 above 0"]
+    L2 --> M["Blend with the actives-only head<br/>small weight chosen out of fold"]
+    A --> M
+    M --> C["Calibration<br/>one shared slope, one intercept per cell type"]
+    C --> O["log2 prediction"]
 ```
 
-* The [pool model](../src/ires_screen/models/pools.py) estimates the assay background.
-  The [plot](../reports/figures/pools.png) shows about 18 levels. DBSCAN identifies them on the
-  training portion of each split. Neighbour votes exclude each training row's own cluster.
-  Grouped validation gave 79.5% pool classification accuracy with neighbour votes and 73% without.
-* The pool classifier also sees 63 [element descriptors](../src/ires_screen/features/motif.py):
-  length-window flags, AUG position and Kozak context, longest pyrimidine/C/A runs, the best
-  20-nt pyrimidine window, ITAF-type motif densities and composition of the first and last 100 nt.
-* [Kernel ridge regression](../src/ires_screen/models/kernel.py) estimates sequence similarity.
-* The [second level](../src/ires_screen/models/stack.py) combines basic features and first-level
-  predictions using a separate `HistGradientBoostingRegressor` per cell type.
-* The [actives-only head](../src/ires_screen/models/active.py) is kernel ridge trained on rows with
-  log2 activity above zero. One regressor over all rows is dominated by the spread of inactive
-  sequences and says little about the order within actives (S2, S3). The
-  [blend](../src/ires_screen/fusion.py) weight comes from a small grid and is chosen on
-  out-of-fold predictions of the training partition. It must beat weight zero by 0.1 points.
-* [Calibration](../src/ires_screen/calibration.py) preserves S1, S2 and S4 ranks within a
-  single fold. Separate calibration maps can change pooled ranks across folds. In the ensemble the stack's
-  raw score (before this step) enters the blend, which has its own calibration.
+The level-1 predictions that train level 2 are out of fold: an inner cluster-grouped cross-validation
+(`cv.inner_splits`) predicts each training row with a model that has not seen its cluster. Level 2 therefore
+learns from predictions of the same quality it will receive on new sequences.
 
-### Validation
+## Features
 
-The current `nested_cluster_v2` protocol assigns each cluster to one of five folds. Each
-outer training partition repeats the complete fit. Inner predictions for calibration use
-only that partition. This makes evaluation more expensive than ordinary training.
+| Group                       | Size | Content                                                                                      | Code                                                         |
+| --------------------------- | ---: | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Basic                       |    3 | Length in kb, GC fraction, number of ATG triplets divided by 10                              | [`features/basic.py`](../src/ires_screen/features/basic.py)  |
+| k-mer counts and frequencies |  4^k | Every k-mer in a fixed index space: 6-mer counts for the kernel, 1- to 3-mer frequencies for the pool classifier. Windows with ambiguous bases are skipped | [`features/kmers.py`](../src/ires_screen/features/kmers.py)  |
+| Sequence-element descriptors |  63 | Length-window flags, AUG position and Kozak context, longest pyrimidine, C and A runs, the best 20-nt pyrimidine window, densities of motifs of IRES trans-acting factors, composition of the first and last 100 nt | [`features/motif.py`](../src/ires_screen/features/motif.py) |
 
-The primary score uses fixed thresholds on pooled held-out predictions. Fold scores and
-their sample standard deviation are diagnostics.
+Length is a feature on purpose. It identifies the assay pool of a sequence, which carries most of the variance
+outside the active sequences (see [data analysis](eda_findings.md#the-inactive-background-is-a-staircase-of-assay-pools)).
 
-### Common model comparison
+## Level 1
 
-The primary result is the sum of S1–S4 out of 75 on all held-out predictions (`pooled_oof`).
-Each of 1,686 rows is predicted once while its entire cluster is held out. The 88 missing
-hepatocyte measurements only affect terms requiring those measurements. All new reports
-use the same fixed S3 thresholds in the [split summary](../reports/evaluation_split.json).
+### Spectrum-kernel ridge
 
-`StratifiedGroupKFold` balances activity patterns and Picornaviridae membership.
-All three outputs share row assignments. The outer seed stays at 42 independently of the
-model's `--seed`. The five held-out sets contain 337, 337, 338, 337 and 337 rows.
-Final fitting can use all 1,686 records. The organizer test set remains separate.
+[`SpectrumKRR`](../src/ires_screen/models/kernel.py) is kernel ridge regression with the kernel
 
-Compare `protocol`, `n_splits` (5), `split_sha256`, dataset version, `thresholds` and
-`aggregation` with the split summary. `input_sha256` covers the raw file including line
-endings. `split_sha256` identifies the `guid,fold` pairs. The first command below exports
-these pairs to a new local file. The second checks an external held-out predictions CSV
-with the header `guid,fold,log2_mtubes,log2_tcell,log2_hepa`. Folds start at 1.
-Use log₂ predictions here. Submission CSVs use ratios.
-
-```shell
-python scripts/check_cv.py --export-folds reports/local/folds.csv
-python scripts/check_cv.py --oof reports/local/oof.csv
+```text
+K(a, b) = cos(kmers(a), kmers(b)) ** power
 ```
 
-The checker rejects missing, duplicate and misassigned rows. The external evaluator must
-separately establish that fitting and calibration excluded held-out labels. Never relabel
-old predictions from a different split.
+on counts of 6-mers (`kernel.k`, `kernel.power`, `kernel.lam`). Raising a positive semi-definite kernel to a
+power keeps it positive semi-definite, so `K + lam * I` can always be solved. Each cell type is fitted
+separately, which lets the 88 rows without a hepatocyte value drop out of that column only. The expert behaves
+like a homology search: a sequence is predicted from its closest relatives in the training table.
 
-### Descriptors and augmentation
+### Assay-pool model
 
-The model uses sequence descriptors (basic, k-mer and 63 element descriptors computed from the
-sequence itself, plus 89 composition, motif and ViennaRNA structure features in the tree heads) and
-estimated background offsets, with a separate regressor for each cell type.
-The RNA-seq matrices (GEO GSE81965 myotubes, GSE146023 hepatocytes, GSE245739 CD8+ T cells) do
-not enter the model. With three cell types a cell descriptor takes only three distinct values,
-and the separate regressors already capture cell-specific effects. Training uses the organizer
-table without augmentation. IRESite, Rfam and the Warm-up records do not enter the model,
-because they have no measurements relative to PV in these three cell types.
+[`PoolModel`](../src/ires_screen/models/pools.py) predicts the assay background of a sequence.
 
-## Current results
+1. **Discover the pools.** Among rows below log2 -1.5 in both myotubes and T cells, DBSCAN
+   (`pools.eps`, `pools.min_samples`) clusters the points in (myotubes, T cells) space. Each cluster is a
+   background level. The clusters are found again on the training part of every split.
+2. **Classify sequences into pools.** A gradient-boosting classifier reads the basic features, the 1- to
+   3-mer frequencies and the 63 element descriptors. It also reads neighbour votes: the pool labels of the six most
+   similar training sequences (6-mer cosine similarity raised to the power 10) and how similar the best
+   neighbours are. During training the neighbours of a row exclude its own cluster, which mimics inference on
+   clusters the model has not seen.
+3. **Output expected offsets.** The class probabilities weight the mean log2 of each pool in each cell type.
+   The weighted sum is the offset that level 2 receives.
 
-The submitted ensemble under the `nested_cluster_v2` protocol (seed 42): every outer training part refits both
-members and the blend calibration. Official S3 thresholds, pooled held-out predictions.
-Report: [reports/cv_ensemble.json](../reports/cv_ensemble.json).
+Multiclass boosting without regularisation sometimes collapsed to one class when the features separated the
+pools almost perfectly. `pools.l2_regularization` removes this in the tested folds, and the model retries a
+fit with a training accuracy below `pools.min_train_accuracy` using ten times the penalty and half the learning
+rate, with a warning if that also fails.
 
-| Model | Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 |
-|---|---:|---:|---:|---:|---:|
-| Kernel/pool stack | 36.37 | 13.85 | 6.59 | 0.00 | 15.93 |
-| Tree heads | 35.28 | 13.83 | 6.45 | 0.00 | 15.00 |
-| **Ensemble** | **37.55** | 14.23 | 7.16 | 0.00 | 16.15 |
+Grouped cross-validation on pool members gave a top-1 pool accuracy of 79.5 % with neighbour votes and 73 %
+without them. Without length as a feature it was 31.5 % (see [data analysis](eda_findings.md)).
 
-The figures come from a Linux run (Python 3.13.18, pinned libraries). The kernel/pool stack alone scores 36.29 on
-macOS (fold mean 37.58, SD 1.82) against 36.37 on Linux (37.70, 1.95); platform arithmetic moves a total by about 0.1.
-Fold mean 39.04 (SD 1.45). Picornaviridae only: 34.37. With one calibrator over all pooled predictions the
-ensemble scores 38.21 (diagnostic). Reproduce with `make cv` (about 18 minutes on 32 vCPUs); see
-[ensemble.md](ensemble.md) for the interpretation.
+## Level 2
 
-### Kernel/pool stack: element descriptors and actives-only head
+[`TwoLevelRegressor`](../src/ires_screen/models/stack.py) fits one `HistGradientBoostingRegressor` per cell type
+(`stack.*`) on the basic features, the pool offsets and the kernel predictions.
 
-The kernel/pool stack alone (`make cv MODEL=base`; the table below is a macOS run), with the previous version (no element descriptors and
-no actives-only head) as the base.
+## Actives-only head
 
-| Seed | Version | Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 | Fold mean (SD) |
-|---:|---|---:|---:|---:|---:|---:|---:|
-| 42 | base | 35.74 | 13.86 | 5.99 | 0.00 | 15.90 | 37.05 (1.61) |
-| 42 | element descriptors only | 36.16 | 13.85 | 6.29 | 0.00 | 16.02 | 37.60 (1.91) |
-| 42 | actives-only head only | 36.18 | 13.79 | 6.52 | 0.00 | 15.88 | 37.34 (1.45) |
-| 42 | **both (current)** | **36.29** | 13.79 | 6.56 | 0.00 | 15.94 | 37.58 (1.82) |
-| 7 | base | 35.73 | 13.82 | 6.51 | 0.00 | 15.39 | 37.30 (1.34) |
-| 7 | both (current) | 36.61 | 13.83 | 7.31 | 0.00 | 15.47 | 37.83 (1.37) |
+One regressor over all rows is dominated by the spread of the inactive sequences, so it says little about the
+order within the actives, which S2 and S3 measure. [`ActiveHead`](../src/ires_screen/models/active.py) is a
+spectrum-kernel ridge model per cell type trained on rows with log2 above zero only.
+[`ActiveFusion`](../src/ires_screen/fusion.py) blends it into the level-2 output:
 
-The two changes add about 0.5 to 0.9 points, almost all of it in S2. Picornaviridae only: 32.52.
-The fold spread is about 1.5, so a gain of one point is within noise. Specialised level-2 heads
-for classification (S1) and extra kernel scales (k = 4, 5, 7, 8) did not help in separate tests.
-The blend weight chosen inside each outer training partition ranged from 0 to 0.1.
-Reproduce with `make cv MODEL=base`; the run takes about 7 minutes on 8 cores.
-
-## Earlier results before nested calibration
-
-**36.33/75** in local cross-validation with the official thresholds. The hidden benchmark score is unknown.
-The [CV report](../reports/cv_metrics.json) identifies this result as `all_calibrated_leaflet_rhi`.
-
-| Primary CV | Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 |
-|---|---:|---:|---:|---:|---:|
-| Calibrated, all rows | **36.33** | 13.85 | 6.17 | 0.00 | 16.31 |
-
-The calibrator used the same pooled out-of-fold predictions and labels for fitting and scoring.
-This can make the estimated S3 benefit optimistic. With the official thresholds S3 is zero
-both before and after calibration.
-
-The saved run has no recorded start time, Git commit or input checksum.
-
-### Experimental comparisons
-
-These totals use an S3 reference computed separately on each evaluation set.
-
-| Model / subset | Total | S3 / 15 |
-|---|---:|---:|
-| Raw, all rows | 36.33 | 0.00 |
-| Calibrated, all rows | 37.19 | 0.86 |
-| Calibrated, Picornaviridae only | 33.00 | 0.71 |
-
-Early prototypes scored 0 for a constant prediction, about 22 for k-mer ridge, 23.5 for
-spectrum-kernel ridge and 33.7 for boosting on length, GC fraction and ATG count.
-These are historical estimates. The repository does not include the prototype scripts.
-
-### Local validation run
-
-After [setup](../README.md), run this from the repository root.
-A separate output path preserves the original report.
-
-```shell
-python -m ires_screen -v evaluate --model-type ensemble     # reports/local/cv_ensemble.json
-python -m ires_screen -v evaluate --model-type base         # reports/local/cv_base.json
+```text
+(z(level 2) + weight * z(active head)) * sd(level 2) + mean(level 2)
 ```
 
-## Limitations and failure modes
+The z-scores use out-of-fold statistics. The weight comes from `active.weight_grid`. A non-zero weight must beat
+weight zero by `active.min_gain` points on out-of-fold predictions, otherwise the head is not used. In the
+nested cross-validation the chosen weight ranged from 0 to 0.1.
 
-1. Assay background varies with length and pool. In myotubes the span is about 4.4 log₂ units.
-   A different mix of pools or lengths could reduce accuracy.
-2. Spearman correlations among active rows are 0.23 in myotubes, 0.44 in T cells and 0.52
-   in hepatocytes. Ranking within this group remains difficult.
-3. Almost all active myotube and T-cell records belong to Picornaviridae.
-   Performance on other families remains uncertain.
-4. Calibration narrows the prediction range. The S3 results give little confidence in the
-   numerical accuracy of an individual ratio.
-5. A weak PV reference could inflate hepatocyte ratios. This is a [hypothesis](eda_findings.md).
-6. The code skips windows with ambiguous bases. Lengths outside 300–1,000 nt are beyond
-   the training range.
-7. With 1,686 records in 1,522 clusters, a difference of one or two points could reflect noise.
+## Calibration
 
-## Data, licence and citations
+[`calibration.py`](../src/ires_screen/calibration.py) maps the prediction of the stack to log2 with one slope
+shared by all cell types and one intercept per cell type. S1, S2 and S4 do not change under a shared positive
+slope within one fitted map. S3, the RMSE among actives, does. The slope is chosen from `calibration.slope_grid`
+for S3 on out-of-fold predictions. In the ensemble the raw score of the stack, before this step, enters the
+blend and the blend has its own calibration, see [ensemble](ensemble.md#calibration).
 
-* Training data: organizer-provided MPRA table from YP Biotech (not redistributed here).
-* Extension RNA-seq: NCBI GEO series **GSE81965** (myotubes), **GSE146023** (hepatocytes) and
-  **GSE245739** (CD8+ T cells) via the organizers' count matrices.
-* Code: MIT (see [LICENSE](../LICENSE)); the data are not covered by it.
+## What the model does not use
+
+* The RNA-seq matrices (GEO GSE81965 myotubes, GSE146023 hepatocytes, GSE245739 CD8+ T cells). With three cell
+  types a cell descriptor takes three distinct values, and the separate regressors already capture
+  cell-specific effects. An optional tree head that reads them exists and is switched off.
+* IRESite, Rfam and the Warm-up records. They have no measurements relative to PV in these three cell types.
+* Augmentation. Training uses the organizer table as it is.
+
+## Code map
+
+| Component                  | Module                                                       |
+| -------------------------- | ------------------------------------------------------------ |
+| Fit, predict, save, load   | [`pipeline.py`](../src/ires_screen/pipeline.py)              |
+| Kernel ridge               | [`models/kernel.py`](../src/ires_screen/models/kernel.py)    |
+| Pool discovery and classifier | [`models/pools.py`](../src/ires_screen/models/pools.py)   |
+| Level-2 stack              | [`models/stack.py`](../src/ires_screen/models/stack.py)      |
+| Actives-only head          | [`models/active.py`](../src/ires_screen/models/active.py)    |
+| Blend of the head          | [`fusion.py`](../src/ires_screen/fusion.py)                  |
+| Calibration                | [`calibration.py`](../src/ires_screen/calibration.py)        |
+| Cluster-grouped folds      | [`cv.py`](../src/ires_screen/cv.py)                          |

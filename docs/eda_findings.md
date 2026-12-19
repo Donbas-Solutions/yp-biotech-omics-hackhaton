@@ -1,84 +1,99 @@
-# EDA findings
+# Data analysis
 
-[Українська версія](eda_findings.uk.md)
+[Українська](eda_findings.uk.md) · [Documentation index](README.md) · [Method](method.md)
 
-Numbers come from the organizer training table (1,686 sequences) unless stated otherwise.
-Figures: `reports/figures/` (regenerate with `python scripts/eda_figures.py`).
+This page summarises what the organizer training table shows and how each finding shaped the model. All numbers
+come from the table of 1,686 sequences unless stated otherwise. `scripts/figures.py data pools` redraws the
+figures.
 
-## 1. The table at a glance
+## The table
 
-* 1,686 sequences, 300-1000 nt, in 1,522 identity clusters; 88 rows have no hepatocyte value.
-* Active = log2 > 0. Prevalence: **12.3 %** (myotubes), **17.8 %** (T cells), **56 %** (hepatocytes).
-* **Picornaviridae** (706 sequences) carry 98.6 % / 99.0 % / 28.4 % of the actives in
-  myotubes / T cells / hepatocytes. Every other family has about 0 % actives in myotubes and T cells.
-  In practice the task in mtubes/tcell is "find the Picornaviridae-like IRES"; hepatocytes are different.
-* The benchmark is split by cluster, so all validation here is cluster-grouped.
+* 1,686 sequences of 300 to 1,000 nt in 1,522 identity clusters. 88 rows have no hepatocyte value.
+* A sequence is active in a cell type when its log2 ratio to the PV IRES is above zero. The share of actives is
+  12.3 % in myotubes, 17.8 % in T cells and 56 % in hepatocytes.
+* The 706 Picornaviridae sequences hold 98.6 % of the active myotube rows, 99.0 % of the active T-cell rows and
+  28.4 % of the active hepatocyte rows. Every other family has almost no actives in myotubes and T cells. In those two cell
+  types the task amounts to finding Picornaviridae-like IRES elements. Hepatocytes behave differently.
+* The benchmark is split by cluster, so all validation here is grouped by cluster.
 
-## 2. Finding: the "inactive" background is a staircase of assay pools
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/data-dark.svg">
+  <img src="assets/data-light.svg" alt="Left: histograms of log2 activity in the three cell types. Right: log2 activity in T cells against myotubes, with Picornaviridae sequences marked." width="100%">
+</picture>
 
-Among sequences that are inactive in both myotubes and T cells, log2 activity is **not** noise around
-one floor. It sits on about **18 discrete levels** (DBSCAN on (mtubes, tcell), eps 0.12;
-`reports/figures/pools.png`):
+The histograms show the structure that the rest of this page is about. Myotubes and T cells have most of their
+mass at strongly negative values in narrow peaks. Hepatocytes form one peak around zero. The Spearman correlation
+between myotubes and T cells is 0.74.
 
-* within-level SD (median): 0.073 (mtubes), 0.054 (tcell), 0.25 (hepa);
-* pool means explain R² = 0.987 / 0.998 / 0.68 of the variance of those rows;
-* the levels span about 4.4 log2 units in myotubes, i.e. **more than the whole signal of actives**;
-* all three cell types share the same pool assignment;
-* the pool is determined mostly by **sequence length**, with sharp boundaries (e.g. 371 vs 372 nt),
-  plus a sub-library effect (Flaviviridae and Picornaviridae have their own pools).
+## The inactive background is a staircase of assay pools
 
-This looks like a batch / library-pool effect of the MPRA (different pools were probably quantified
-or normalised separately), **not biology**. We therefore treat it as an artifact to be modelled
-explicitly and disclosed.
+Among sequences that are inactive in both myotubes and T cells, log2 activity is not noise around one floor. It
+sits on about 18 discrete levels. DBSCAN on (myotubes, T cells) with `eps` 0.12 finds 18 clusters that hold 1,096
+of the 1,686 rows.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/pools-dark.svg">
+  <img src="assets/pools-light.svg" alt="Log2 activity against sequence length in myotubes and T cells. Inactive sequences form horizontal bands, one per background level." width="100%">
+</picture>
+
+* The median within-level SD is 0.073 in myotubes, 0.054 in T cells and 0.25 in hepatocytes.
+* The pool means explain R² = 0.987, 0.998 and 0.68 of the variance of these rows in the three cell types.
+* The levels span about 4.4 log2 units in myotubes, more than the whole signal of the actives.
+* All three cell types share the pool assignment.
+* The pool depends mostly on sequence length, with sharp boundaries (371 against 372 nt), and on a sub-library
+  effect: Flaviviridae and Picornaviridae have pools of their own.
+
+This looks like a batch or library-pool effect of the assay, with pools quantified or normalised separately, and
+not like biology. The model treats it as an artefact: it predicts the pool explicitly, keeps length as a feature
+and discloses both.
 
 Why it matters for the score:
 
-* S4 (Spearman of cell-type differences over *all* sequences) is dominated by both-inactive pairs:
-  about 90 % of the variance of the mtubes-tcell difference comes from them. Getting the pool right
-  is the main lever for S4 and a large part of S1.
-* A pool classifier on length + GC + ATG count + 1-3-mer frequencies reaches 73 % top-1 and 86 %
-  top-2 accuracy (cluster-grouped CV on pool members). **Without length it reaches only 31.5 %.**
-* Length alone is not enough (51 % top-1): some pools are narrow length windows, others are
-  *sub-libraries spread over all lengths* (300-1000 nt) or family-specific (Picornaviridae /
-  Flaviviridae pools). Adding **neighbour votes** (pool labels of the most similar training
-  sequences: 6-mer cosine similarity to the power 10, own cluster excluded) lifts top-1 to
-  **79.5 %**, and the Spearman correlation between predicted and true mtubes-tcell difference on
-  pool members from 0.60 to 0.71. Sequence ends (prefix / suffix k-mers) do not identify pools (no
-  adapters), and other k, other powers and a length-aware kernel did not help further.
-* **Robustness finding.** Multiclass gradient boosting without L2 regularisation collapsed (one class
-  predicted for everything, training accuracy 0.22) in 1 of 15 CV folds with the original features
-  and in 3 of 15 with sharper neighbour votes. `PoolConfig.l2_regularization = 1.0` removes it (0 of
-  15), and `PoolModel` retries with stronger regularisation and warns if a fit ever looks collapsed.
-* Prototype oracle: giving the two-level model the *true* pool means raises the cross-validated score
-  from about 35.8 to 40.3 (S4 15.8 -> 19.3). That is the ceiling of "better pool classification";
-  the upgraded classifier recovered about one point of it in the repo CV (36.1 -> 37.2 after calibration with local S3 thresholds).
+* S4 correlates cell-type differences over all sequences. About 90 % of the variance of the myotubes minus
+  T cells difference comes from sequences inactive in both, so predicting the pool is the main lever for S4 and
+  a large part of S1.
+* A pool classifier on length, GC fraction, ATG count and 1- to 3-mer frequencies reaches 73 % top-1 and 86 %
+  top-2 accuracy in cluster-grouped cross-validation on pool members. Without length it reaches 31.5 %.
+* Length alone gives 51 % top-1. Some pools are narrow length windows, others are sub-libraries spread over all
+  lengths or specific to a family.
+* Neighbour votes (pool labels of the most similar training sequences, 6-mer cosine similarity to the power 10,
+  own cluster excluded) lift top-1 to 79.5 % and the Spearman correlation between predicted and true myotubes
+  minus T cells difference on pool members from 0.60 to 0.71. Sequence ends do not identify pools. Other values
+  of k, other powers and a length-aware kernel did not help further.
+* Multiclass gradient boosting without L2 regularisation collapsed to one class (training accuracy 0.22) in 1 of
+  15 cross-validation folds with the original features and in 3 of 15 with sharper votes.
+  `pools.l2_regularization = 1.0` removes it (0 of 15), and `PoolModel` retries with stronger regularisation and
+  warns if a fit still looks collapsed.
+* In a prototype, giving the two-level model the true pool means raised the cross-validated score from about 35.8
+  to 40.3 (S4 from 15.8 to 19.3). That is the ceiling of better pool classification. The upgraded classifier
+  recovered about one point of it.
 
-Honest reading: a good part of the score is not IRES biology. Reports therefore include a
-Picornaviridae-only block (`all_*` vs `picornaviridae_calibrated` in `reports/cv_metrics.json`).
-That block removes the between-family artifact, not the within-family pool structure.
+A good part of the score therefore does not come from IRES biology. The reports include a Picornaviridae-only
+block (`picornaviridae_calibrated_leaflet_rhi` in `reports/cv_ensemble.json`). It removes the contrast between
+families and keeps the pool structure within the family.
 
-## 3. Finding: hepatocytes are a separate regime
+## Hepatocytes are a separate regime
 
-* log2 hepa is roughly unimodal around 0 (median +0.15); 56 % of rows are "active".
-* Spearman with the other cell types is negative: -0.36 (vs mtubes), -0.38 (vs tcell), whereas
-  mtubes-tcell is +0.744.
-* Hypothesis (consistent with the data, **not tested**): ratios in hepatocytes are inflated because
-  the PV IRES reference is weak there. The extension RNA-seq (GSE81965 / GSE146023 / GSE245739)
-  shows that two known PV-IRES trans-acting factors are low in hepatocytes:
+* log2 activity in hepatocytes is roughly unimodal around zero (median +0.15) and 56 % of rows are active.
+* Its Spearman correlation with the other cell types is negative, -0.36 against myotubes and -0.38 against T
+  cells, while myotubes against T cells is +0.74.
+* Hypothesis, consistent with the data and not tested: hepatocyte ratios are inflated because the PV IRES
+  reference is weak in these cells. The extension RNA-seq (GSE81965, GSE146023, GSE245739) shows that two
+  known trans-acting factors of the PV IRES are low in hepatocytes:
 
-  | gene | hepatocytes | myotubes | CD8+ T cells |
-  |---|---|---|---|
-  | CSDE1 (UNR), log2 CPM | 1.25 | 9.67 | 7.68 |
-  | HNRNPA1, log2 CPM | 4.18 | 8.82 | 10.09 |
+  | Gene                  | Hepatocytes | Myotubes | CD8+ T cells |
+  | --------------------- | ----------: | -------: | -----------: |
+  | CSDE1 (UNR), log2 CPM |        1.25 |     9.67 |         7.68 |
+  | HNRNPA1, log2 CPM     |        4.18 |     8.82 |        10.09 |
 
-  Marker genes (ALB, CD8A, MYOG, ...) confirm the identity of the three profiles.
+  Marker genes (ALB, CD8A, MYOG and others) confirm the identity of the three profiles.
 
-## 4. What this means for modelling
+## What this means for the model
 
-| observation | consequence |
-|---|---|
-| background levels depend on length/pool | explicit pool module; length is kept as a feature and **disclosed** |
-| S1, S2 invariant to monotone per-cell transforms; S4 invariant to a *common* positive slope | calibrate with one shared slope and per-cell intercepts (`calibration.py`) |
-| Prediction error on active rows (S3) | Calibration gained 0.86 points only with local thresholds. S3 remained zero with official thresholds. [Comparison](method.md) |
-| Spearman correlation among active rows was 0.15 / 0.37 / 0.51 | Ranking active rows was hardest in myotubes. |
-| Myotube AUPRC was 0.52 at a prevalence of 0.12 | Myotubes earned the fewest S1 points of the three cell types. |
+| Observation                                                                            | Consequence                                                                                             |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Background levels depend on length and pool                                            | An explicit pool model. Length stays a feature and is disclosed                                         |
+| S1 and S2 are invariant to monotone per-cell transforms, S4 to a common positive slope | One shared slope and one intercept per cell type in the calibration ([method](method.md#calibration))   |
+| S3 scores the RMSE among actives                                                       | Calibration shrinks predictions towards the actives. S3 is still zero with the official thresholds ([validation](validation.md#results)) |
+| Spearman correlation among actives is 0.23, 0.44 and 0.52                              | Ranking the actives is the weakest part, most of all in myotubes                                        |
+| Myotube AUPRC is 0.55 at a share of actives of 0.12                                    | Myotubes earn the fewest S1 points of the three cell types                                              |

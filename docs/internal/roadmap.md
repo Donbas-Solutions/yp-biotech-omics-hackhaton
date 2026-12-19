@@ -3,8 +3,8 @@
 [Українська версія](roadmap.uk.md)
 
 Deadlines: **Sun 2026-12-20 11:00 repo freeze** (last commit timestamp counts), then about 45 minutes
-to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute runs on Google Colab
-(GPU for language-model embeddings); everything else runs locally in about two minutes.
+to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute (the nested cross-validation of the ensemble)
+runs on a rented cloud machine; everything else runs on a laptop.
 
 ## Done
 

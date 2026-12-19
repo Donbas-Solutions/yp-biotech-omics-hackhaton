@@ -1,0 +1,115 @@
+# Development
+
+[Українська](development.uk.md) · [Documentation index](README.md) · [Usage](usage.md)
+
+How to set the project up, test it, check it and change it.
+
+## Environment
+
+The project targets Python 3.13 and pins every library in [`environment.yml`](../environment.yml).
+
+```shell
+conda env create -f environment.yml
+conda activate ires-screen
+```
+
+The last entry of the file installs the package in editable mode, so run the command from the repository root.
+The same works with micromamba. Without Conda, `make setup` creates `.venv` with uv and installs the package
+with the `dev` and `plots` extras. `pyproject.toml` holds the lower bounds of the dependencies, and
+`environment.yml` holds the exact versions.
+
+| Library         | Pinned version |
+| --------------- | -------------- |
+| numpy           | 2.5.5          |
+| pandas          | 3.1.2          |
+| scipy           | 1.18.1         |
+| scikit-learn    | 1.10.0         |
+| joblib          | 1.6.0          |
+| ViennaRNA       | 2.8.0          |
+| matplotlib      | 3.11.2         |
+
+ViennaRNA is a core dependency because the ensemble folds every sequence. Use the same environment to train and
+to predict, since a saved model is a pickle (see [ensemble](ensemble.md#operational-notes)).
+
+## Tests
+
+```shell
+python -m pytest
+python -m pytest tests/test_scoring.py -q
+python -m pytest --cov
+```
+
+* The suite has 156 tests and takes about four minutes. Most of the time goes to the cross-validation tests.
+* Tests use a synthetic table from `tests/conftest.py`, so they run without organizer data and CI never sees it.
+* Tests that need the organizer table carry the `data` marker and skip themselves when the table is missing.
+* `test_config.py` fails when `configs/default.yaml` and the dataclass defaults differ. Add a hyper-parameter to
+  both.
+* `test_repository.py` and `test_cli.py` cover the repository guard and the command line, including the refusal
+  to overwrite inputs.
+
+## Lint and format
+
+```shell
+make lint      # ruff check and ruff format --check
+make format    # apply the fixes
+```
+
+Ruff is configured in `pyproject.toml`: line length 100, the rule sets `E F W I B UP N SIM C4 RUF NPY`.
+`X`, `Y` and `K` are allowed as names of matrices and kernels. Only `warmup/archive/build_dataset.py`, a preserved
+snapshot from the Warm-up stage, is excluded.
+
+## Pre-commit
+
+```shell
+python -m pre_commit install
+```
+
+The hooks are the standard whitespace, YAML, TOML and merge-conflict checks, a 1 MB limit on added files, ruff
+with `--fix`, ruff format, and the repository guard.
+
+## Repository guard
+
+[`scripts/check_repository.py`](../scripts/check_repository.py) fails when a tracked path matches an ignore rule of
+`.gitignore`, even if the file was force-added. The rules cover organizer tables and sequence files (`*.tsv`,
+`*.csv`, `*.fasta`, archives, `data/raw/`), trained models (`/models/*`, `*.joblib`, `*.pkl`) and generated
+output (`reports/local/`).
+
+```shell
+python scripts/check_repository.py            # the index
+python scripts/check_repository.py --history  # every commit reachable from HEAD
+```
+
+The reasons are that the organizers' data may not be redistributed without their permission and that models
+embed training sequences. CI runs the guard with `--history` on a full checkout. Two tables are the exceptions
+and carry `!` rules: `warmup/composition.csv` and `warmup/feature_stats.csv`, which hold aggregates.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests.
+
+| Job          | Steps                                                                        |
+| ------------ | ---------------------------------------------------------------------------- |
+| `repository` | Full checkout, then `scripts/check_repository.py --history`                  |
+| `test`       | uv environment with Python 3.13, `make lint`, `pytest --cov`                 |
+
+## Conventions
+
+* Commit messages are one line in the form `type(scope): subject`, for example `feat(cli): write held-out
+  predictions with evaluate --save-oof`.
+* Documentation is written in English. Each page has a Ukrainian twin with the suffix `.uk.md`. A change to one
+  page changes its twin in the same commit.
+* Every number in the documentation comes from `reports/cv_ensemble.json` or from a command printed next to it.
+* Figures are drawn by `scripts/figures.py` into `docs/assets/` in a light and a dark variant. The script
+  rescores the held-out predictions before drawing and stops if they do not reproduce the committed report.
+* Organizer data, trained models and submissions are never committed.
+
+## Preparing a submission
+
+1. Train in the environment that will run inference: `python train.py`.
+2. Check the input file: `python scripts/check_submission.py --input-only benchmark.csv`.
+3. Predict: `python predict.py --input benchmark.csv --output submission_Donbas_Solutions.csv`.
+4. Check the result against the input: `python scripts/check_submission.py submission_Donbas_Solutions.csv --reference benchmark.csv`.
+5. The `rel_hepa` column of that file serves the [bonus](bonus.md) as well.
+
+Copy `models/ires_ensemble.joblib` next to the repository on the machine that runs the benchmark. Without it, the
+first `predict.py` run trains the model, which takes about nine minutes on a laptop.

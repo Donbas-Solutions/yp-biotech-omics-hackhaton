@@ -1,6 +1,6 @@
 # Бонус: гепатоцити
 
-[English version](bonus.md) · [Основне рішення](../README.uk.md) · [Ансамбль](ensemble.uk.md)
+[English](bonus.md) · [Зміст документації](README.uk.md) · [Ансамбль](ensemble.uk.md)
 
 [Оновлення організаторів](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026/blob/041fd8cec947db616d7c0b28d47bf0e1368145c5/BonusTaskDescription.md)
 дозволяє подати окрему модель для гепатоцитів або колонку гепатоцитів з основного файлу.

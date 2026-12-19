@@ -1,13 +1,13 @@
 # Hepatocyte bonus
 
-[Українська версія](bonus.uk.md) · [Main solution](../README.md) · [Ensemble](ensemble.md)
+[Українська](bonus.uk.md) · [Documentation index](README.md) · [Ensemble](ensemble.md)
 
 The [organizer update](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026/blob/041fd8cec947db616d7c0b28d47bf0e1368145c5/BonusTaskDescription.md)
 allows a separate hepatocyte model or the hepatocyte column of the main submission.
 Keep the main submission intact in either case.
 
-**Recommendation for this run** — use the main submission's hepatocyte column for the
-bonus. Both main predictors outscored the specialist in all four held-out folds.
+Recommendation for this run: use the main submission's hepatocyte column for the bonus.
+Both main predictors outscored the specialist in all four held-out folds.
 The [full comparison](../reports/bonus_cv.json) includes results for each fold.
 
 | Model | Average precision | Active Spearman | Active log2 RMSE | Pooled points / 9 |
