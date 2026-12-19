@@ -30,7 +30,7 @@ from sklearn.ensemble import (HistGradientBoostingClassifier, HistGradientBoosti
                               RandomForestClassifier, RandomForestRegressor)
 
 from . import celltype, data
-from .config import CELLS, LOG2_CLIP, SEED
+from .config import CELLS, LOG2_CLIP, R_LO, SEED
 from .cv import make_splits
 from .scoring import score, training_kappa
 
@@ -180,7 +180,7 @@ def choose_beta(u_oof: np.ndarray, y: np.ndarray, kappa, sd, centre, grid=None) 
                 continue
             rmse = np.sqrt(np.mean((yh[m, j] - y[m, j]) ** 2))
             r_hi = np.sqrt(np.mean((kappa[j] - y[m, j]) ** 2))
-            s3 += np.clip((r_hi - rmse) / (r_hi - 0.1247), 0, 1)
+            s3 += np.clip((r_hi - rmse) / (r_hi - R_LO), 0, 1)
         if s3 > best_s:
             best, best_s = b, s3
     return float(best)

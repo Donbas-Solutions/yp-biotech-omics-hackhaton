@@ -1,12 +1,26 @@
-"""Central configuration: seed, paths, cell types, scoring constants.
+"""Paths and names of the tree-head package.
 
-Scoring constants are copied from ``Submission/scoring_leaflet.pdf`` and defined only here.
+Task constants (cell types, column names, leaflet thresholds, seed, output clip) are defined once,
+in ``ires_screen.constants``, and re-exported here under the names this package uses.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-SEED = 42
+from ires_screen.constants import (
+    CELL_PAIRS,
+    CELL_TYPES,
+    DEFAULT_SEED,
+    KAPPA,
+    LOG2_CLIP,
+    LOG2_COLS,
+    R_HI,
+    R_LO,
+    REL_COLS,
+    SUBMISSION_COLS,
+)
+
+SEED = DEFAULT_SEED
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -14,17 +28,24 @@ MODEL_DIR = ROOT / "models"
 OUT_DIR = ROOT / "outputs"
 TRAIN_TSV = DATA_DIR / "WinOmicsHack_YP_IRES_train.tsv"
 
-CELLS = ("mtubes", "tcell", "hepa")
-REL_COLS = tuple(f"rel_{c}" for c in CELLS)
-LOG_COLS = tuple(f"log2_{c}" for c in CELLS)
-SUBMISSION_COLS = ("guid", "sequence") + REL_COLS
+CELLS = CELL_TYPES
+LOG_COLS = LOG2_COLS
+PAIRS = tuple((CELL_TYPES[i], CELL_TYPES[j]) for i, j in CELL_PAIRS)
 
-# --- scoring leaflet constants -------------------------------------------------------
-R_LO = 0.1247
-R_HI = {"mtubes": 0.4911, "tcell": 0.6976, "hepa": 0.3858}
-KAPPA = {"mtubes": 0.8518, "tcell": 1.0658, "hepa": 0.6422}
-WEIGHTS = {"auprc": 7.0, "rank": 6.0, "mag": 5.0, "delta": 21.0}
-PAIRS = (("mtubes", "tcell"), ("mtubes", "hepa"), ("tcell", "hepa"))
-
-# Predictions are clipped to this log2 range before exponentiation (finite, > 0 guaranteed).
-LOG2_CLIP = (-12.0, 8.0)
+__all__ = [
+    "CELLS",
+    "DATA_DIR",
+    "KAPPA",
+    "LOG2_CLIP",
+    "LOG_COLS",
+    "MODEL_DIR",
+    "OUT_DIR",
+    "PAIRS",
+    "REL_COLS",
+    "ROOT",
+    "R_HI",
+    "R_LO",
+    "SEED",
+    "SUBMISSION_COLS",
+    "TRAIN_TSV",
+]
