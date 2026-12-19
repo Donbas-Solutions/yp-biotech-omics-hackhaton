@@ -53,8 +53,10 @@ class EnsemblePipeline:
         cfg = self.config
         Y = log2_targets(df)
         # 1) kernel/pool stack; its out-of-fold raw predictions also give the z-score reference
-        oof_raw = _calibration_oof(df, cfg)
-        self.base_ = IRESPipeline(cfg).fit(df, oof_raw=oof_raw)
+        oof = _calibration_oof(df, cfg)
+        self.base_ = IRESPipeline(cfg).fit(df, oof=oof)
+        # the deployed raw score (level 2 plus the actives-only head), out of fold
+        oof_raw = self.base_.fusion_.transform(*oof)
         self.mu_, self.sd_raw_ = np.nanmean(oof_raw, 0), np.nanstd(oof_raw, 0)
         # 2) tree heads (no RNA-seq descriptor head: keeps the ensemble free of extra data files)
         frame = df.reset_index(drop=True).copy()
