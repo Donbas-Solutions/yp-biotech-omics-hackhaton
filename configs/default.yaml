@@ -3,7 +3,6 @@ seed: 42
 
 data:
   train_path: data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv
-  template_path: data/raw/KSEWinOmicsHackathon2026/Submission/submission_template.csv
 
 cv:
   n_splits: 5        # outer folds (evaluation + out-of-fold calibration), grouped by cluster

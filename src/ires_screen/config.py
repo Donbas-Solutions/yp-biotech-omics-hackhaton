@@ -18,7 +18,6 @@ from ires_screen.paths import DEFAULT_TRAIN_PATH
 @dataclass(frozen=True)
 class DataConfig:
     train_path: str = DEFAULT_TRAIN_PATH
-    template_path: str = "data/raw/KSEWinOmicsHackathon2026/Submission/submission_template.csv"
 
 
 @dataclass(frozen=True)
