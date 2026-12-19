@@ -22,5 +22,5 @@ repos:
         name: organizer data and trained models must not be committed
         entry: "Organizer data / model artifacts are not redistributable (see data/README.md)"
         language: fail
-        files: (^data/raw/.+|\.tsv$|\.joblib$|\.pkl$)
-        exclude: ^data/raw/\.gitkeep$
+        files: '(?i)(^(data/raw|Extension datasets|Submission|Task|repo)/|(^|/)data_(rfam|iresite)/|\.(csv|tsv|fa|fasta|fna|fastq|gz|joblib|pkl)$)'
+        exclude: '^(data/raw/\.gitkeep|warmup/(composition|feature_stats)\.csv)$'

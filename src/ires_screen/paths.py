@@ -9,6 +9,7 @@ from pathlib import Path
 REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 
 TRAIN_ENV_VAR = "IRES_TRAIN_PATH"
+DEFAULT_TRAIN_PATH = "data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv"
 DEFAULT_MODEL_RELPATH = Path("models") / "ires_screen.joblib"
 
 
@@ -23,7 +24,7 @@ def resolve_input(path: str | Path) -> Path:
     return Path.cwd() / p  # let the caller raise a clear FileNotFoundError for this path
 
 
-def train_path(cli_value: str | Path | None, config_value: str | Path) -> Path:
+def train_path(cli_value: str | Path | None, config_value: str | Path = DEFAULT_TRAIN_PATH) -> Path:
     """Training table location: CLI flag > $IRES_TRAIN_PATH > config file."""
     if cli_value is not None:
         return resolve_input(cli_value)

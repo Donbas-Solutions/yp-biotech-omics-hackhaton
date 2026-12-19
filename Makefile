@@ -1,5 +1,7 @@
 .DEFAULT_GOAL := help
-PY      ?= .venv/bin/python
+VENV_PY := $(if $(filter Windows_NT,$(OS)),.venv/Scripts/python.exe,.venv/bin/python)
+PY      ?= $(if $(CONDA_PREFIX),python,$(VENV_PY))
+LINT_PATHS := src tests scripts warmup predict.py train.py
 DATA_REPO := https://github.com/YP-Biotech/KSEWinOmicsHackathon2026.git
 DATA_DIR  := data/raw/KSEWinOmicsHackathon2026
 # Team name in file-name form: the submission is written to submission_$(TEAM).csv
@@ -12,20 +14,20 @@ help: ## Show this help
 
 setup: ## Create .venv (uv) and install the package with dev extras
 	uv venv --python 3.13 .venv
-	uv pip install --python $(PY) -e ".[dev,plots]"
-	$(PY) -m pre_commit install
+	uv pip install --python $(VENV_PY) -e ".[dev,plots]"
+	$(VENV_PY) -m pre_commit install
 
 data: ## Clone the organizer dataset into data/raw (not tracked by git)
 	@test -d $(DATA_DIR) || git clone --depth 1 $(DATA_REPO) $(DATA_DIR)
 	@echo "data ready in $(DATA_DIR)"
 
 lint: ## Ruff lint + format check
-	$(PY) -m ruff check src tests scripts predict.py train.py
-	$(PY) -m ruff format --check src tests scripts predict.py train.py
+	$(PY) -m ruff check $(LINT_PATHS)
+	$(PY) -m ruff format --check $(LINT_PATHS)
 
 format: ## Auto-format and auto-fix
-	$(PY) -m ruff check --fix src tests scripts predict.py train.py
-	$(PY) -m ruff format src tests scripts predict.py train.py
+	$(PY) -m ruff check --fix $(LINT_PATHS)
+	$(PY) -m ruff format $(LINT_PATHS)
 
 test: ## Unit tests (synthetic data; real-data tests run when data/raw is present)
 	$(PY) -m pytest

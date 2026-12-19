@@ -1,0 +1,5 @@
+cls,n,length_median,length_mean,gc_median,gc_mean,mfe_per_nt_median,mfe_per_nt_mean,paired_frac_median,paired_frac_mean
+MPRA active,1091,689.0,623.901,0.486,0.464,-0.324,-0.308,0.625,0.617
+MPRA inactive,595,576.0,572.479,0.485,0.47,-0.326,-0.317,0.627,0.622
+Rfam IRES,2157,252.0,270.416,0.641,0.614,-0.382,-0.391,0.633,0.626
+Shuffled neg,2157,252.0,270.416,0.641,0.614,-0.376,-0.383,0.627,0.622

@@ -22,6 +22,14 @@ export IRES_TRAIN_PATH=/шлях/до/WinOmicsHack_YP_IRES_train.tsv
 Порядок пошуку тренувальної таблиці: прапорець `--train` > `$IRES_TRAIN_PATH` > `data.train_path`
 у конфігу (за замовчуванням `data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv`).
 
+У PowerShell задайте шлях до наявної таблиці для поточного сеансу.
+
+```powershell
+$env:IRES_TRAIN_PATH = "C:\path\to\WinOmicsHack_YP_IRES_train.tsv"
+```
+
+[Аудит Warm-up](../warmup/README.md) використовує ту саму таблицю. Повний набір Warm-up, архіви джерел, benchmark і готові файли здачі ігноруються Git.
+
 ## Що очікує код
 
 `WinOmicsHack_YP_IRES_train.tsv` (розділювач табуляція), обов'язкові колонки:

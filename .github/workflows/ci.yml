@@ -23,7 +23,6 @@ jobs:
           uv pip install --python .venv/bin/python -e ".[dev]"
       - name: Lint
         run: |
-          .venv/bin/ruff check src tests scripts predict.py train.py
-          .venv/bin/ruff format --check src tests scripts predict.py train.py
+          make lint PY=.venv/bin/python
       - name: Tests (synthetic data only; organizer data is never in CI)
         run: .venv/bin/python -m pytest --cov --cov-report=term-missing

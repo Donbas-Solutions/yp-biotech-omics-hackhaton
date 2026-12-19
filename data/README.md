@@ -2,7 +2,7 @@
 
 [Українська версія](README.uk.md)
 
-Nothing in this directory except this file and `raw/.gitkeep` is tracked by git.
+Git tracks both README translations and `raw/.gitkeep` in this directory.
 The organizers' data may not be redistributed without their permission, so we never commit it
 (`.gitignore` and a pre-commit hook enforce this).
 
@@ -21,6 +21,14 @@ export IRES_TRAIN_PATH=/path/to/WinOmicsHack_YP_IRES_train.tsv
 
 Resolution order for the training table: `--train` flag > `$IRES_TRAIN_PATH` > `data.train_path`
 in the config (default `data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv`).
+
+In PowerShell, set the path to an existing table for the current session.
+
+```powershell
+$env:IRES_TRAIN_PATH = "C:\path\to\WinOmicsHack_YP_IRES_train.tsv"
+```
+
+The [Warm-up audit](../warmup/README.md) reads the same table. Git ignores the full Warm-up dataset, source archives, benchmark and submission files.
 
 ## What the code expects
 

@@ -10,23 +10,31 @@ Circular RNA"*. Команда: **Donbas Solutions**.
 Вхід: CSV з колонками `guid,sequence`. Вихід: `submission_<Team>.csv` зі співвідношеннями
 `rel_mtubes, rel_tcell, rel_hepa` (скінченні, строго додатні; оцінювання відбувається в log2).
 
+[Warm-up](warmup/README.md) · [Дані](data/README.uk.md) · [Перевірка CSV](docs/SUBMISSION.md) · [Чекліст здачі](docs/MANUAL.md)
+
+Warm-up описує окрему вибірку. Для навчання основної моделі команда використовує лише таблицю організаторів.
+
 ## Швидкий старт
+
+Виконуйте команди з кореня репозиторію. У PowerShell без Make задайте `$env:IRES_TRAIN_PATH` за [інструкцією](data/README.uk.md) замість `make data`.
 
 ```bash
 # 1. середовище (версії зафіксовані)
-conda env create -f environment.yml && conda activate ires-screen
-#    або без conda:  make setup          (uv + .venv)
+conda env create -f environment.yml
+conda activate ires-screen
+# Альтернатива з uv у Bash — make setup && source .venv/bin/activate
 
 # 2. дані: файли організаторів не можна поширювати, їх немає в цьому репо (див. data/README.md)
 make data                                     # або: export IRES_TRAIN_PATH=/шлях/до/WinOmicsHack_YP_IRES_train.tsv
 
 # 3. перевірки
-make test                                     # юніт-тести (близько 12 с)
-make cv                                       # крос-валідація по кластерах -> reports/cv_metrics.json (близько 1.5 хв)
+python -m pytest
+python -m ires_screen -v evaluate --report reports/cv_metrics.json
 
 # 4. навчити один раз і передбачити (predict.py сам навчає модель, якщо збереженої немає)
 python train.py                               # -> models/ires_screen.joblib (не відстежується git)
 python predict.py --input benchmark.csv --output submission_Donbas_Solutions.csv
+python scripts/check_submission.py submission_Donbas_Solutions.csv --reference benchmark.csv
 ```
 
 `python predict.py` еквівалентний `ires-screen predict`. Уся випадковість зафіксована (`seed: 42` у
@@ -138,6 +146,8 @@ data/                       лише README; дані організаторів
 docs/                       eda_findings.md, roadmap.md (+ українські *.uk.md; так само README та data/)
 models/                     натреновані артефакти (у .gitignore: містять тренувальні послідовності)
 reports/                    cv_metrics.json та figures/ (відстежуються); громіздкі виводи ігноруються
+warmup/                     звіт, зведені таблиці, графік та аудит
+scripts/check_submission.py  перевірка CSV і звірка із вхідним файлом
 scripts/eda_figures.py      відтворює EDA-рисунки
 src/ires_screen/            пакет: data, cv, scoring, features/, models/, calibration, pipeline, cli
 tests/                      pytest (синтетичні дані; тести на реальних даних пропускаються без них)

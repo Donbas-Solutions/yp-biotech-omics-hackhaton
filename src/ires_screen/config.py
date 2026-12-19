@@ -12,11 +12,12 @@ from typing import Any
 import yaml
 
 from ires_screen.constants import DEFAULT_SEED
+from ires_screen.paths import DEFAULT_TRAIN_PATH
 
 
 @dataclass(frozen=True)
 class DataConfig:
-    train_path: str = "data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv"
+    train_path: str = DEFAULT_TRAIN_PATH
     template_path: str = "data/raw/KSEWinOmicsHackathon2026/Submission/submission_template.csv"
 
 

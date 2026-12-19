@@ -40,6 +40,9 @@ packages = ["src/ires_screen"]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests", "scripts"]
+# Preserve the original source snapshot from the Warm-up stage.
+extend-exclude = ["warmup/archive/build_dataset.py"]
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "C4", "RUF", "NPY"]
@@ -48,6 +51,11 @@ ignore = ["N802", "N803", "N806", "RUF005"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["ires_screen"]
+
+[tool.ruff.lint.per-file-ignores]
+# The reports and user-facing CSV diagnostics are written in Ukrainian.
+"warmup/audit*.py" = ["RUF001"]
+"scripts/check_submission.py" = ["RUF001"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

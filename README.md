@@ -10,23 +10,31 @@ Circular RNA"*. Team: **Donbas Solutions**.
 Input: a CSV with `guid,sequence`. Output: `submission_<Team>.csv` with the ratios
 `rel_mtubes, rel_tcell, rel_hepa` (finite, strictly positive; scoring is on log2).
 
+[Warm-up report](warmup/README.md) · [Data](data/README.md) · [CSV validation](docs/SUBMISSION.md) · [Submission checklist](docs/MANUAL.md)
+
+The Warm-up report covers a separate dataset. The main model uses only the organizer training table.
+
 ## Quick start
+
+Run commands at the repository root. In PowerShell without Make, set `$env:IRES_TRAIN_PATH` as described in the [data guide](data/README.md) in place of `make data`.
 
 ```bash
 # 1. environment (pinned)
-conda env create -f environment.yml && conda activate ires-screen
-#    or, without conda:  make setup          (uv + .venv)
+conda env create -f environment.yml
+conda activate ires-screen
+# Alternative with uv in Bash — make setup && source .venv/bin/activate
 
 # 2. data: organizer files are not redistributable and are not in this repo (see data/README.md)
 make data                                     # or: export IRES_TRAIN_PATH=/path/to/WinOmicsHack_YP_IRES_train.tsv
 
 # 3. checks
-make test                                     # unit tests (about 12 s)
-make cv                                       # cluster-grouped CV -> reports/cv_metrics.json (about 1.5 min)
+python -m pytest
+python -m ires_screen -v evaluate --report reports/cv_metrics.json
 
 # 4. train once and predict (predict.py trains by itself when no saved model exists)
 python train.py                               # -> models/ires_screen.joblib (not tracked)
 python predict.py --input benchmark.csv --output submission_Donbas_Solutions.csv
+python scripts/check_submission.py submission_Donbas_Solutions.csv --reference benchmark.csv
 ```
 
 `python predict.py` is equivalent to `ires-screen predict`. All randomness is seeded (`seed: 42` in
@@ -134,6 +142,8 @@ data/                       README only; organizer data is never committed
 docs/                       eda_findings.md, roadmap.md (+ Ukrainian *.uk.md; same for README and data/)
 models/                     trained artifacts (git-ignored: they embed training sequences)
 reports/                    cv_metrics.json and figures/ (tracked); bulky outputs ignored
+warmup/                     report, summary tables, plot and source audit
+scripts/check_submission.py  CSV validation against the input file
 scripts/eda_figures.py      regenerates the EDA figures
 src/ires_screen/            package: data, cv, scoring, features/, models/, calibration, pipeline, cli
 tests/                      pytest (synthetic data; real-data checks skip when data is missing)
