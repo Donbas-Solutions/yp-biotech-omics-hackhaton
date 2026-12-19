@@ -9,7 +9,7 @@ description = "In-silico screening of IRES activity (relative to PV IRES) in myo
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "TEAM (fill in)" }]
+authors = [{ name = "Donbas Solutions" }]
 keywords = ["IRES", "circRNA", "MPRA", "RNA", "machine-learning", "hackathon"]
 classifiers = [
     "Programming Language :: Python :: 3",

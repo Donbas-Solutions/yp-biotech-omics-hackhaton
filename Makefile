@@ -2,7 +2,8 @@
 PY      ?= .venv/bin/python
 DATA_REPO := https://github.com/YP-Biotech/KSEWinOmicsHackathon2026.git
 DATA_DIR  := data/raw/KSEWinOmicsHackathon2026
-TEAM    ?= TEAM
+# Team name in file-name form: the submission is written to submission_$(TEAM).csv
+TEAM    ?= Donbas_Solutions
 
 .PHONY: help setup data lint format test cv train predict clean
 

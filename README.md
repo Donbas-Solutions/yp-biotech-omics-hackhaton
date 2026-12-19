@@ -3,7 +3,7 @@
 In-silico screening of **IRES activity relative to the PV IRES** in three cell types (myotubes,
 CD8+ T cells, hepatocytes), for circular-RNA design.
 KSE Winter Omics Hackathon 2026, YP Biotech / Yuria-Pharm track *"Finding New IRES Elements for
-Circular RNA"*. Team: **TEAM** (fill in).
+Circular RNA"*. Team: **Donbas Solutions**.
 
 Input: a CSV with `guid,sequence`. Output: `submission_<Team>.csv` with the ratios
 `rel_mtubes, rel_tcell, rel_hepa` (finite, strictly positive; scoring is on log2).
@@ -24,7 +24,7 @@ make cv                                       # cluster-grouped CV -> reports/cv
 
 # 4. train once and predict (predict.py trains by itself when no saved model exists)
 python train.py                               # -> models/ires_screen.joblib (not tracked)
-python predict.py --input benchmark.csv --output submission_TEAM.csv
+python predict.py --input benchmark.csv --output submission_Donbas_Solutions.csv
 ```
 
 `python predict.py` is equivalent to `ires-screen predict`. All randomness is seeded (`seed: 42` in
