@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Активність IRES у трьох типах клітин · Donbas Solutions</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #102b30; color: #153136; font-family: Arial, sans-serif }
+main { width: min(100vw, 177.7778vh); margin: auto; container-type: inline-size }
+section {
+  position: relative; display: flex; flex-direction: column; justify-content: center;
+  width: 100%; aspect-ratio: 16/9; padding: 5.5cqw 6cqw;
+  background: #fbfaf5; font-size: 2.1cqw; line-height: 1.35
+}
+section:first-child, section:last-child { background: #083d40; color: #fffdf5 }
+h1, h2 { font: normal 4.15cqw/1.08 Georgia, serif; letter-spacing: -.09cqw; margin: 0 0 3cqw }
+h1 { font-size: 6.35cqw; max-width: 80cqw }
+p { margin: .8cqw 0; max-width: 80cqw }
+header, footer {
+  position: absolute; left: 6cqw; right: 6cqw; display: flex; justify-content: space-between;
+  font-size: 1.35cqw; letter-spacing: .03cqw
+}
+header { top: 3.6cqw; font-weight: bold }
+footer { bottom: 3.1cqw }
+strong, header, th { color: #006860 }
+section:is(:first-child,:last-child) :is(strong,header) { color: #9de8d3 }
+a { color: inherit; text-underline-offset: .25em }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 1.97cqw }
+td, th { border-bottom: .085cqw solid #95b2aa; padding: 1.15cqw 0; text-align: left }
+th { white-space: nowrap; padding-right: 2cqw }
+.scores td:last-child { text-align: right; white-space: nowrap; font-weight: bold }
+.summary { margin-top: 2.2cqw; font-size: 1.88cqw }
+figure { margin: 0; text-align: center }
+img { display: block; width: 80cqw; margin: auto }
+figcaption { margin-top: 1cqw; font-size: 1.65cqw }
+aside { display: none }
+@media screen {
+  body { display: grid; min-height: 100vh; place-items: center }
+  .ready section:not(.active) { display: none }
+  .notes .active aside {
+    display: block; position: absolute; inset: auto 2cqw 2cqw;
+    padding: 2cqw; background: #102b30; color: white; border: 1px solid #9de8d3;
+    font-size: 1.75cqw; box-shadow: 0 0 2cqw #0003
+  }
+  nav { position: fixed; bottom: 0; right: 0; background: #102b30; padding: 3px; opacity: 0 }
+  nav:hover, nav:focus-within, body:has(.notes) nav { opacity: 1 }
+  button { background: none; color: white; font-size: 16px; padding: 6px 14px; border: 0; cursor: pointer }
+  button:hover { background: #006860 }
+}
+@media (pointer: coarse) { nav { opacity: 1 } }
+@page { size: 16in 9in; margin: 0 }
+@media print {
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  main { width: 100% }
+  section { break-inside: avoid }
+  section + section { break-before: page }
+  nav { display: none }
+}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <header>KSE Winter Omics Hackathon 2026 <span>YP Biotech</span></header>
+  <h1>Активність IRES у трьох типах клітин</h1>
+  <p>Для кожного запису ми прогнозуємо відношення активності до еталона PV у міотрубках, CD8+ Т-клітинах і гепатоцитах.</p>
+  <footer>Donbas Solutions <span>ires-screen</span></footer>
+  <aside>0:00–0:30 · Значення 1 означає активність на рівні еталона. Розглянемо два різні питання. Як добре модель відтворює відмінності між клітинами? Наскільки можна довіряти конкретному числу? <a href="../README.uk.md">Опис завдання</a></aside>
+</section>
+<section>
+  <header>Дані й архітектура</header>
+  <h2>Як ми отримали три прогнози</h2>
+  <table>
+    <tr><th>Вхідні дані</th><td>1 686 записів MPRA без аугментації. Авторам були доступні всі три вимірювання для 1 598 записів.</td></tr>
+    <tr><th>Перший рівень</th><td>Одна модель оцінює схожість послідовностей, друга враховує фоновий рівень експериментального пулу.</td></tr>
+    <tr><th>Другий рівень</th><td>Окремий регресор для кожного типу клітин поєднує ці оцінки з довжиною, часткою GC та кількістю ATG.</td></tr>
+  </table>
+  <p class="summary">Після спільного калібрування повертаємо прогнози зі шкали log₂ до відношень відносно PV.</p>
+  <footer><a href="method.uk.md">Опис методу</a><span>02 / 06</span></footer>
+  <aside>0:30–1:30 · Брали лише таблицю організаторів. У 88 рядках бракує вимірювання для гепатоцитів. Воно залишається невідомим. Додаткові записи Warm-up та матриці RNA-seq у навчання не входять. На першому рівні працюють ядерна регресія й модель пулів, на другому — градієнтний бустинг. Для навчання другого рівня використано прогнози на відкладених групах. <a href="../warmup/audit.md">Аудит</a></aside>
+</section>
+<section>
+  <header>Перевірка моделі</header>
+  <h2>Схожі записи залишалися разом</h2>
+  <p><strong>1 522 кластери розділили на п’ять частин.</strong> Кожен кластер повністю потрапляв до однієї частини, щоб схожі записи з нього не опинилися водночас у навчанні й перевірці.</p>
+  <p>П’ять разів навчали обидва рівні моделі на чотирьох частинах і прогнозували для п’ятої.</p>
+  <p><strong>Обмеження оцінки.</strong> Калібратор підібрали й оцінили на тих самих об’єднаних прогнозах та мітках. Це може завищити оцінку його користі.</p>
+  <footer><a href="method.uk.md">Схема крос-валідації</a><span>03 / 06</span></footer>
+  <aside>1:30–2:15 · Поясніть, чому одиницею поділу є кластер. Випадковий поділ рядків міг би дати моделі дуже схожі приклади з тестової групи. Для базових прогнозів кожен запис побував у відкладеній частині. Для калібрування незалежної вибірки не було. Seed дорівнює 42.</aside>
+</section>
+<section>
+  <header>Локальна крос-валідація з офіційними порогами</header>
+  <h2>Модель отримала 36,33 із 75 балів</h2>
+  <table class="scores">
+    <tr><th>S1</th><td>Виявлення записів з активністю вище PV</td><td>13,85 / 21</td></tr>
+    <tr><th>S2</th><td>Ранжування серед активних записів</td><td>6,17 / 18</td></tr>
+    <tr><th>S3</th><td>Точність величини активності серед активних</td><td>0,00 / 15</td></tr>
+    <tr><th>S4</th><td>Ранжування різниць між типами клітин</td><td>16,31 / 21</td></tr>
+  </table>
+  <p class="summary">Найбільшу частку можливих балів дала S4. За S3 отримали нуль і до, і після калібрування.</p>
+  <footer><a href="../reports/cv_metrics.json">Звіт крос-валідації</a><span>04 / 06</span></footer>
+  <aside>2:15–3:00 · Результат належить звіту all_calibrated_leaflet_rhi. У попередньому експерименті пороги S3 обчислили на самій вибірці й отримали 37,19 бала. Для підгрупи Picornaviridae з її власними порогами вийшло 33,00. Ці експериментальні числа слід розглядати окремо. Оцінка на закритому тесті невідома.</aside>
+</section>
+<section>
+  <header>Обмеження даних</header>
+  <h2>Рівні фону залежать від довжини</h2>
+  <figure>
+    <img src="../reports/figures/pools.png" alt="Графіки log₂ активності залежно від довжини для міотрубок і Т-клітин. Кольорові точки утворюють горизонтальні смуги на різних рівнях.">
+    <figcaption>Кожна кольорова смуга позначає групу зі схожим рівнем фону.<br>За іншого розподілу довжин модель може втратити точність.</figcaption>
+  </figure>
+  <footer><a href="eda_findings.uk.md">Аналіз експериментальних пулів</a><span>05 / 06</span></footer>
+  <aside>3:00–4:00 · Ліворуч міотрубки, праворуч Т-клітини. Кожна точка відповідає одному запису. За горизонталлю відкладено довжину, за вертикаллю — log₂ відношення до PV. Зверніть увагу на нижні кольорові смуги. Модель може частково відновлювати умови вимірювання за довжиною. Навіть поділ за кластерами не усуває цієї залежності. <a href="../reports/figures/pools.png">Оригінал графіка</a></aside>
+</section>
+<section>
+  <header>Висновок</header>
+  <h2>Що означають ці прогнози</h2>
+  <p><strong>Найкраще модель ранжує відмінності між типами клітин.</strong> Серед активних записів ранжування слабше, особливо для міотрубок, де кореляція Спірмена становить 0,15.</p>
+  <p>Точність окремого відношення до PV залишається обмеженою. За офіційними порогами похибка перевищила межу S3 для всіх трьох типів клітин.</p>
+  <p class="summary">Результат закритого тесту ще невідомий.</p>
+  <footer><a href="../README.uk.md">Інструкція запуску в README.uk.md</a><span>06 / 06</span></footer>
+  <aside>4:00–5:00 · Наприклад, у міотрубках похибка RMSE для активних дорівнює 0,676 у шкалі log₂ за верхньої межі 0,491. Звідси нуль за цю частину S3. Підсумуйте різницю між ранжуванням і чисельною точністю. В останні 30 секунд вкажіть, де в репозиторії знайти середовище, команди запуску й перевірки CSV та <a href="../reports/cv_metrics.json">числовий звіт</a>.</aside>
+</section>
+</main>
+<nav aria-label="Керування показом">
+  <button id="prev" aria-label="Попередній слайд">←</button>
+  <button id="notes" aria-pressed="false">Нотатки (N)</button>
+  <button id="next" aria-label="Наступний слайд">→</button>
+</nav>
+<script>
+const deck = document.querySelector('main');
+const slides = [...deck.querySelectorAll('section')];
+const notes = document.querySelector('#notes');
+let index = 0;
+function show(n) {
+  index = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((slide, i) => slide.classList.toggle('active', i === index));
+  history.replaceState(null, '', '#' + (index + 1));
+}
+function fromHash() { show((parseInt(location.hash.slice(1), 10) || 1) - 1); }
+fromHash();
+deck.classList.add('ready');
+window.addEventListener('hashchange', fromHash);
+document.querySelector('#prev').onclick = () => show(index - 1);
+document.querySelector('#next').onclick = () => show(index + 1);
+notes.onclick = () => notes.setAttribute('aria-pressed', deck.classList.toggle('notes'));
+document.addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.code === 'Space' && e.target.closest('button')) return;
+  switch (e.code) {
+    case 'ArrowRight': case 'PageDown': case 'Space': show(index + 1); break;
+    case 'ArrowLeft': case 'PageUp': show(index - 1); break;
+    case 'Home': show(0); break;
+    case 'End': show(slides.length - 1); break;
+    case 'KeyN': notes.click(); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+</script>
+</body>
+</html>

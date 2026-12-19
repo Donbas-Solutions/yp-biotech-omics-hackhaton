@@ -28,7 +28,7 @@ export IRES_TRAIN_PATH=/шлях/до/WinOmicsHack_YP_IRES_train.tsv
 $env:IRES_TRAIN_PATH = "C:\path\to\WinOmicsHack_YP_IRES_train.tsv"
 ```
 
-[Аудит Warm-up](../warmup/README.md) використовує ту саму таблицю. Повний набір Warm-up, архіви джерел, benchmark і готові файли здачі ігноруються Git.
+[Аудит Warm-up](../warmup/README.uk.md) використовує ту саму таблицю. Повний набір Warm-up, архіви джерел, benchmark і готові файли здачі ігноруються Git.
 
 ## Що очікує код
 

@@ -79,17 +79,6 @@ That block removes the between-family artifact, not the within-family pool struc
 |---|---|
 | background levels depend on length/pool | explicit pool module; length is kept as a feature and **disclosed** |
 | S1, S2 invariant to monotone per-cell transforms; S4 invariant to a *common* positive slope | calibrate with one shared slope and per-cell intercepts (`calibration.py`) |
-| S3 (RMSE on true actives) is hurt by over-spread predictions | shrink with the common slope (grid-searched; 0.20 in the final CV); worth about +0.9 points |
-| within-active ranking is hard (Spearman about 0.15 / 0.37 / 0.51 in CV) | S2 and S3 stay low; this is where an IRES-signal model must add value |
-| mtubes AUPRC 0.52 vs prevalence 0.12 | detecting actives in myotubes is the weakest block |
-
-## 5. Questions for the organizers (mentor session)
-
-1. What defines the discrete background levels (library pools, plates, sequencing batches)? Is the
-   benchmark drawn from the same pools, and is length a legitimate feature at inference time?
-2. Benchmark size: the leaflet says N = 430, the template has 270 empty rows, the briefing said
-   about 500. Which is right?
-3. Are the R_hi constants in the leaflet computed on benchmark actives only (they are smaller than
-   the training spread, which makes S3 harder than in our CV)?
-4. May we use public viral sequences (other isolates / homologs) as augmentation, and in which form
-   should the sources be cited?
+| Prediction error on active rows (S3) | Calibration gained 0.86 points only with local thresholds. S3 remained zero with official thresholds. [Comparison](method.md) |
+| Spearman correlation among active rows was 0.15 / 0.37 / 0.51 | Ranking active rows was hardest in myotubes. |
+| Myotube AUPRC was 0.52 at a prevalence of 0.12 | Myotubes earned the fewest S1 points of the three cell types. |

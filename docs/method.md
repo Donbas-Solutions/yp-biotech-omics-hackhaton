@@ -1,0 +1,101 @@
+# Method and validation results
+
+[Українська версія](method.uk.md) · [Main solution](../README.md) · [Data analysis](eda_findings.md)
+
+## Method
+
+```
+sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────────┐ level-1 experts, out-of-fold
+           ├─ pool model: expected background offsets ────────┤ (inner cluster-grouped CV)
+           └─ [length, GC, #ATG] ─────────────────────────────┤
+                                                              ▼
+                           gradient boosting, one per cell type (level 2)
+                                                              ▼
+                  common-slope affine calibration (shared slope, per-cell intercept)
+                                                              ▼
+                              log2 prediction  ->  2**x  ->  ratio
+```
+
+* The [pool model](../src/ires_screen/models/pools.py) estimates the assay background.
+  The [plot](../reports/figures/pools.png) shows about 18 levels. DBSCAN identifies them on the
+  training portion of each split. Neighbour votes exclude each training row's own cluster.
+  Grouped validation gave 79.5% pool classification accuracy with neighbour votes and 73% without.
+* [Kernel ridge regression](../src/ires_screen/models/kernel.py) estimates sequence similarity.
+* The [second level](../src/ires_screen/models/stack.py) combines basic features and first-level
+  predictions using a separate `HistGradientBoostingRegressor` per cell type.
+* [Calibration](../src/ires_screen/calibration.py) preserves the rankings used by S1, S2 and S4.
+  The reported run used a common slope of 0.20 and separate intercepts.
+
+### Validation
+
+`StratifiedGroupKFold` keeps each cluster in a single fold and stratifies by activity pattern
+and Picornaviridae membership. Random row splits could place similar records from one cluster
+in both training and validation. We refitted both model levels in each of five outer splits.
+The second level trained on predictions for groups held out from the first level.
+We pooled the five held-out sets of predictions, fitted the calibrator and computed S1–S4.
+
+### Descriptors and augmentation
+
+The model uses sequence descriptors and estimated background offsets, with a separate regressor
+for each cell type. The RNA-seq matrices inform interpretation only. Training uses the organizer
+table without augmentation. Additional Warm-up records do not enter the model.
+
+## Results (cluster-grouped 5-fold CV on the training table)
+
+**36.33/75** in local cross-validation with the official thresholds. The hidden benchmark score is unknown.
+The [CV report](../reports/cv_metrics.json) identifies this result as `all_calibrated_leaflet_rhi`.
+
+| Primary CV | Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 |
+|---|---:|---:|---:|---:|---:|
+| Calibrated, all rows | **36.33** | 13.85 | 6.17 | 0.00 | 16.31 |
+
+The calibrator used the same pooled out-of-fold predictions and labels for fitting and scoring.
+This can make the estimated S3 benefit optimistic. With the official thresholds S3 is zero
+both before and after calibration.
+
+The saved run has no recorded start time, Git commit or input checksum.
+
+### Experimental comparisons
+
+These totals use an S3 reference computed separately on each evaluation set.
+
+| Model / subset | Total | S3 / 15 |
+|---|---:|---:|
+| Raw, all rows | 36.33 | 0.00 |
+| Calibrated, all rows | 37.19 | 0.86 |
+| Calibrated, Picornaviridae only | 33.00 | 0.71 |
+
+Early prototypes scored 0 for a constant prediction, about 22 for k-mer ridge, 23.5 for
+spectrum-kernel ridge and 33.7 for boosting on length, GC fraction and ATG count.
+These are historical estimates. The repository does not include the prototype scripts.
+
+### Local validation run
+
+After [setup](../README.md), run this from the repository root.
+A separate output path preserves the original report.
+
+```shell
+python -m ires_screen -v evaluate --report data/raw/local_cv.json
+```
+
+## Limitations and failure modes
+
+1. Assay background varies with length and pool. In myotubes the span is about 4.4 log₂ units.
+   A different mix of pools or lengths could reduce accuracy.
+2. Spearman correlations among active rows are 0.15 in myotubes, 0.37 in T cells and 0.51
+   in hepatocytes. Ranking within this group remains difficult.
+3. Almost all active myotube and T-cell records belong to Picornaviridae.
+   Performance on other families remains uncertain.
+4. Calibration narrows the prediction range. The S3 results give little confidence in the
+   numerical accuracy of an individual ratio.
+5. A weak PV reference could inflate hepatocyte ratios. This is a [hypothesis](eda_findings.md).
+6. The code skips windows with ambiguous bases. Lengths outside 300–1,000 nt are beyond
+   the training range.
+7. With 1,686 records in 1,522 clusters, a difference of one or two points could reflect noise.
+
+## Data, licence and citations
+
+* Training data: organizer-provided MPRA table from YP Biotech (not redistributed here).
+* Extension RNA-seq: NCBI GEO series **GSE81965** (myotubes), **GSE146023** (hepatocytes) and
+  **GSE245739** (CD8+ T cells) via the organizers' count matrices.
+* Code: MIT (see [LICENSE](../LICENSE)); the data are not covered by it.

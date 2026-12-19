@@ -1,108 +1,101 @@
-# Warm-up · Звіт
+# Warm-up report
 
-[Основне рішення](../README.uk.md) · [Дані](../data/README.uk.md) · [Перевірка CSV](../docs/SUBMISSION.md)
+[Українська версія](README.uk.md) · [Main solution](../README.md) · [Data](../data/README.md) · [Task](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026/tree/main/Task)
 
-Артем (ArtemNCM) підготував звіт і зведені таблиці. До цього розділу увійшли матеріали з коміту `350d9a7` та виправлення аудиту з `0517677`. Основна модель використовує лише вихідну таблицю організаторів.
+Artem (ArtemNCM) prepared the report and summary tables. This directory combines the material
+from `350d9a7` with the audit corrections from `0517677`. The main model uses only the organizer table.
 
-**Статус Warm-up.** [Таблиця складу](composition.csv), описи обох вибірок, [графіки](distributions.png) та [зведена статистика](feature_stats.csv) готові. IRESite відсутній. Команда ще не отримала підтвердження, що організатори приймають цей виняток.
+**Open issue.** IRESite was unavailable during collection. The zero count below records a missing
+source. The team has yet to confirm whether the organizers accept this omission.
 
-[Умови хакатону](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026/tree/main/Task) · [Опис даних](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026) · [Чекліст здачі](../docs/MANUAL.md)
+## Organizer MPRA table
 
-## Результати для вихідної таблиці MPRA
+The [audit](audit.md) covers 1,686 unique identifiers and 1,686 distinct sequences in 1,522 similarity
+clusters. All rows have 19 fields. Populated numeric fields passed format checks. Every recorded
+length matches the sequence, with a range of 300–1,000 nt and a median of 619 nt.
+The largest GC bin contains 515 rows with at least 45% and less than 50% GC.
+The organizer table contains no secondary structure annotations or measurements.
 
-У таблиці 1 686 рядків із різними ідентифікаторами та різними послідовностями. Організатори об’єднали їх у 1 522 групи за схожістю. Точних дублікатів не знайдено. Усі рядки мають 19 полів. Формати заповнених числових полів пройшли перевірку.
-
-У всіх 1 686 рядках значення `length` збігається з кількістю символів у `sequence`. Довжини становлять від 300 до 1 000 нт, медіана — 619 нт. [Гістограма довжин вихідної таблиці](audit.md#розподіл-довжини-у-вихідному-файлі) охоплює всі рядки.
-
-Загальна гістограма частки GC охоплює всі 1 686 рядків. Найбільше записів у діапазоні від 45 % до менш ніж 50 % GC — 515. Ширина інтервалів становить 5 відсоткових пунктів. [Гістограма частки GC](audit.md#розподіл-частки-gc-у-вихідному-файлі)
-
-У вихідній таблиці MPRA немає вимірювань або анотацій вторинної структури. [Покриття цими даними](audit.md#покриття-даними-про-вторинну-структуру) становить 0 із 1 686 рядків.
-
-| Охоплення вимірюваннями | Рядків | Частка |
+| Measurement coverage | Rows | Share |
 |---|---:|---:|
-| Усі три типи клітин | 1 598 | 94,78 % |
-| Лише м’язові та Т-клітини | 88 | 5,22 % |
-| Разом | 1 686 | 100 % |
+| All three cell types | 1,598 | 94.78% |
+| Myotubes and T cells only | 88 | 5.22% |
+| Total | 1,686 | 100% |
 
-Пропуск означає, що значення невідоме. Нуль у полі `active_*` означає, що активність не перевищує еталон. За цією міткою неможливо встановити повну відсутність активності.
+Missing values denote unknown measurements. An `active_*` value of zero means activity at or below
+the PV reference. The table lacks `family` for 594 rows and `taxonomy` for 389. The groups can overlap.
+The organizers describe the taxonomy as approximate. We did not independently verify it.
 
-У 594 рядках бракує значення `family`, у 389 — `taxonomy`. Ці групи можуть перетинатися. За поясненням організаторів, таксономічні дані є оцінками. Заповнене поле саме по собі не підтверджує походження запису.
-
-## Словник полів
-
-| Поля | Значення |
+| Fields | Meaning |
 |---|---|
-| `guid`, `sequence`, `length`, `cluster` | Ідентифікатор, послідовність у записі ДНК, довжина, група схожості |
-| `rel_*`, `log2_*`, `active_*` | Активність відносно еталона PV, її двійковий логарифм, ознака перевищення еталона |
-| `n_celltypes_measured`, `n_celltypes_active` | Кількість типів клітин із вимірюванням та з перевищенням еталона відповідно |
-| `organism`, `approx_organism`, `family`, `taxonomy` | Анотації організму та його класифікації |
+| `guid`, `sequence`, `length`, `cluster` | Identifier, DNA notation, length and similarity group |
+| `rel_*`, `log2_*`, `active_*` | Ratio to PV, log₂ ratio and indicator of a ratio above 1 |
+| `n_celltypes_measured`, `n_celltypes_active` | Counts of cell types measured and above PV |
+| `organism`, `approx_organism`, `family`, `taxonomy` | Organism and classification annotations |
 
-Суфікси `mtubes`, `tcell` і `hepa` позначають м’язові клітини, Т-клітини та клітини печінки відповідно.
+The suffixes `mtubes`, `tcell` and `hepa` refer to myotubes, T cells and hepatocytes respectively.
 
-## Склад підсумкового набору
+## Warm-up composition
 
-Звіт описує 6 000 записів із файлу `warmup_dataset.tsv` без точних повторів послідовностей. Таблиця містить поля `id`, `source`, `label` (1 — позитивний, 0 — негативний), `kind`, `family`, `sequence`, `cluster` (для MPRA, для решти −1), `length`, `gc`, `mfe`, `mfe_per_nt`, `paired_frac`.
+The original report describes 6,000 distinct sequences in `warmup_dataset.tsv`.
+[Composition by source](composition.csv) summarizes the labels.
 
-| Джерело | Позитивні | Негативні | Усього |
+| Source | Positive | Negative | Total |
 |---|---:|---:|---:|
 | IRESite | 0 | 0 | 0 |
-| Rfam (32 родини IRES) | 2 157 | 0 | 2 157 |
-| MPRA | 1 091 | 595 | 1 686 |
-| Перемішані контролі (з Rfam) | 0 | 2 157 | 2 157 |
-| Разом | 3 248 | 2 752 | 6 000 |
+| Rfam (32 families) | 2,157 | 0 | 2,157 |
+| MPRA | 1,091 | 595 | 1,686 |
+| Shuffled controls | 0 | 2,157 | 2,157 |
+| Total | 3,248 | 2,752 | 6,000 |
 
-**IRESite не включено.** Під час збирання сайт був недоступний. Нуль у таблиці означає, що у звіті немає записів із цього джерела.
+**Positive labels.** The MPRA positives exceeded PV in at least one measured cell type.
+The Rfam labels come from family annotations and carry less evidence for activity in this assay.
 
-## Позитивна вибірка
+**Negative labels.** The MPRA negatives never exceeded PV where measured. The matched shuffled
+controls retain length and composition. Their activity is unknown. Neither group establishes
+absence of activity. A `cluster` value of −1 outside MPRA denotes unavailable group information.
 
-До позитивних увійшли два типи записів. Перший — 1 091 послідовність MPRA, активна щонайменше в одному з трьох типів клітин (`n_celltypes_active ≥ 1`, тобто `log2 > 0` проти еталона PV): це єдині записи з експериментально виміряною активністю в потрібній системі. Другий — послідовності з 32 родин Rfam, названих IRES (вірусні HCV, пікорна-, песті-, кріпо-віруси та клітинні c-myc, FGF, VEGF, Hsp70 та ін.), повні регіони з `fasta_files`. Дублікати прибрано, а з кожної родини взято не більше 100 випадкових записів (seed 42), щоб великі родини (наприклад RF00487, 671 запис) не домінували. Rfam — це анотація за структурою та гомологією, а не вимірювання активності, тож ці позитиви менш надійні за MPRA.
+## Distributions and structure
 
-## Негативна вибірка
+![Length, GC fraction, free energy per nucleotide and paired fraction](distributions.png)
 
-Негативні також двох типів. Перший — 595 записів MPRA, у яких виміряна активність не перевищила рівень еталона PV в жодному з виміряних для відповідного запису типів клітин. Другий — по одній перемішаній копії кожного запису Rfam із збереженням динуклеотидного складу (алгоритм Альтшуля–Еріксона, seed 42). Копія має ту саму довжину й ті самі частки GC та динуклеотидів, але втрачає послідовність-залежну структуру, тому сигнал не зводиться до складу. Обмеження: перемішування не гарантує відсутності активності, а `active_* = 0` означає лише «не перевищує PV», а не «не є IRES».
+The [median statistics](feature_stats.csv) include computational predictions from ViennaRNA 2.8.0
+at 37 °C. These values are separate from the organizer measurements.
 
-## Розподіли та вторинна структура
-
-![Розподіли довжини, частки GC, MFE на нуклеотид та частки спарених основ](distributions.png)
-
-Структуру передбачено мінімізацією вільної енергії в ViennaRNA 2.8.0 (`RNA.fold`, 37 °C). Медіани за групами ([feature_stats.csv](feature_stats.csv)):
-
-| Група | n | Довжина, нт | Частка GC | MFE на нт, ккал/моль | Частка спарених основ |
+| Group | Count | Length (nt) | GC fraction | MFE per nt (kcal/mol) | Paired fraction |
 |---|---:|---:|---:|---:|---:|
-| MPRA активні | 1 091 | 689 | 0,486 | −0,324 | 0,625 |
-| MPRA неактивні | 595 | 576 | 0,485 | −0,326 | 0,627 |
-| Rfam IRES | 2 157 | 252 | 0,641 | −0,382 | 0,633 |
-| Перемішані контролі | 2 157 | 252 | 0,641 | −0,376 | 0,627 |
+| MPRA active | 1,091 | 689 | 0.486 | −0.324 | 0.625 |
+| MPRA inactive | 595 | 576 | 0.485 | −0.326 | 0.627 |
+| Rfam IRES | 2,157 | 252 | 0.641 | −0.382 | 0.633 |
+| Shuffled controls | 2,157 | 252 | 0.641 | −0.376 | 0.627 |
 
-Головні висновки:
+Source groups differ sharply in length and GC fraction. A classifier could learn source identity.
+Within MPRA, the median lengths differ by 113 nt while GC and structural medians are close.
+Rfam and shuffled controls also have similar median free energies per nucleotide.
+The shares above PV vary by cell type, at about 12% in myotubes, 18% in T cells and 56% in hepatocytes.
 
-- **Джерело сильніше за мітку.** Rfam коротші (медіана 252 нт проти 689 у MPRA) і багатші на GC (0,64 проти 0,49). Модель, навчена на всьому наборі, може вгадувати джерело замість активності. Тому для моделі на MPRA слід оцінювати окремо, а Rfam із перемішаними контролями використовувати як допоміжний сигнал.
-- **Усередині MPRA активні й неактивні майже однакові за GC та структурою.** Різниця помітна лише за довжиною: активні довші (689 проти 576 нт). Простих складових ознак для розділення замало.
-- **Перемішування майже не змінює структурні показники.** MFE на нт у Rfam −0,382, у перемішаних −0,376: передбачена стабільність структури здебільшого визначається складом, тож лише MFE не відрізнить IRES від контролю.
-- Мітка MPRA «активний» за `log2 > 0` — низький поріг (активні: 12 % у м’язових, 18 % у Т-клітинах, 56 % у гепатоцитах), тому позитивів у MPRA більше, ніж негативів.
+## Verification and scope
 
-## Межі звіту
-
-Таксономічні анотації MPRA не проходили незалежної перевірки. Для записів поза MPRA значення `cluster = −1` означає відсутність відомостей про групу. Обчислені структурні показники наведено окремо від вимірювань організаторів.
-
-## Перевірка звіту
-
-Команди запускайте з кореня репозиторію. Для тестів валідатора, посилань та аудиту на синтетичному прикладі достатньо стандартної бібліотеки Python 3.11+.
+From the repository root, run the synthetic audit, validator and link tests with Python 3.11+.
 
 ```shell
 python -m unittest discover -s tests -p "test_warmup_checks.py" -v
 ```
 
-За наявності [локальної таблиці організаторів](../data/README.uk.md) звірте з нею [збережений звіт](audit.md).
+With the [local organizer table](../data/README.md), compare it with the saved audit.
 
 ```shell
 python warmup/audit.py --check
 ```
 
-Обидва скрипти аудиту спочатку перевіряють `--train`, потім `IRES_TRAIN_PATH`, далі стандартне розташування в `data/raw/`. Режим `--check` тільки читає файли. Для контрольної суми закінчення рядків CRLF замінюються на LF. Команда `python warmup/audit.py` перезаписує звіт. [Додатковий аудит](source_audit.md) описує вихідну таблицю MPRA.
+The audit searches `--train`, `IRES_TRAIN_PATH` and the default location under `data/raw/` in that order.
+The check is read-only and normalizes CRLF to LF for hashing. Omitting `--check` overwrites `audit.md`.
+The [supplementary audit in Ukrainian](source_audit.md) covers MPRA only.
 
-[Архівна копія скрипта формування вибірки](archive/build_dataset.py) зберігає шляхи й залежності з оригінальної збірки. Графік і таблиці відображають попередній запуск автора. Повторне формування вибірки в цьому середовищі не перевірено.
+The [archived script](archive/build_dataset.py) retains the author's original paths and dependencies.
+The figure and summary tables come from the author's run. We have not reproduced the full dataset
+build here. The audit checks the organizer table only.
 
-## Використання даних
-
-У Git збережено зведені таблиці, графік та звіти. Вихідні файли й набір окремих записів зберігаються локально. Перед поширенням матеріалів перевірте [умови організаторів](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026#license--data-use).
+Git tracks aggregate tables, figures and reports. Source files and individual records stay local.
+Review the [organizers' terms](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026#license--data-use)
+before sharing materials.

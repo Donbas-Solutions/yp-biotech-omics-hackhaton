@@ -1,4 +1,4 @@
-# Roadmap
+# Internal team plan
 
 [Українська версія](roadmap.uk.md)
 
@@ -11,7 +11,7 @@ to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute ru
 * [x] Scoring replica of the leaflet (S1-S4), verified on training data (kappa, activity definition).
 * [x] Cluster-grouped, activity-stratified CV that mirrors the benchmark split.
 * [x] Two-level model: spectrum-kernel ridge + pool model -> gradient boosting per cell type.
-* [x] Common-slope calibration (keeps S1/S2/S4, improves S3).
+* [x] Common-slope calibration (S3 improved only under local thresholds).
 * [x] CLI, `predict.py`, tests (synthetic + real-data checks), CI, pinned `environment.yml`
       (also validated from scratch with micromamba: same tests, bit-identical CV).
 * [x] EDA: pool artifact, hepatocyte regime, RNA-seq narrative (`docs/eda_findings.md`).
@@ -40,8 +40,13 @@ to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute ru
 6. **Packaging for the freeze:** re-run `make test cv`, check `python predict.py` on a template-shaped
    input from a clean clone, update README numbers, tag the commit.
 
-## Presentation (5 min, 15 points)
+## Questions for the organizers (mentor session)
 
-Architecture -> validation design (cluster-grouped CV, why) -> descriptors strategy -> augmentation
-strategy -> **limitations and failure modes** (lead with the pool artifact; show `pools.png`; report
-Picornaviridae-only metrics; say that the predictions are rank/difference-calibrated, not absolute).
+1. What defines the discrete background levels (library pools, plates, sequencing batches)? Is the
+   benchmark drawn from the same pools, and is length a legitimate feature at inference time?
+2. Benchmark size: the leaflet says N = 430, the template has 271 empty rows, the briefing said
+   about 500. Which is right?
+3. Are the R_hi constants in the leaflet computed on benchmark actives only (they are smaller than
+   the training spread, so the choice of thresholds affects S3)?
+4. May we use public viral sequences (other isolates / homologs) as augmentation, and in which form
+   should the sources be cited?
