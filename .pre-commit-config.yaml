@@ -1,0 +1,26 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: \.md$
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: check-merge-conflict
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: no-organizer-data
+        name: organizer data and trained models must not be committed
+        entry: "Organizer data / model artifacts are not redistributable (see data/README.md)"
+        language: fail
+        files: (^data/raw/.+|\.tsv$|\.joblib$|\.pkl$)
+        exclude: ^data/raw/\.gitkeep$

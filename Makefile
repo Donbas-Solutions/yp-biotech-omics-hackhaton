@@ -1,0 +1,44 @@
+.DEFAULT_GOAL := help
+PY      ?= .venv/bin/python
+DATA_REPO := https://github.com/YP-Biotech/KSEWinOmicsHackathon2026.git
+DATA_DIR  := data/raw/KSEWinOmicsHackathon2026
+TEAM    ?= TEAM
+
+.PHONY: help setup data lint format test cv train predict clean
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-10s %s\n", $$1, $$2}'
+
+setup: ## Create .venv (uv) and install the package with dev extras
+	uv venv --python 3.13 .venv
+	uv pip install --python $(PY) -e ".[dev,plots]"
+	$(PY) -m pre_commit install
+
+data: ## Clone the organizer dataset into data/raw (not tracked by git)
+	@test -d $(DATA_DIR) || git clone --depth 1 $(DATA_REPO) $(DATA_DIR)
+	@echo "data ready in $(DATA_DIR)"
+
+lint: ## Ruff lint + format check
+	$(PY) -m ruff check src tests scripts predict.py train.py
+	$(PY) -m ruff format --check src tests scripts predict.py train.py
+
+format: ## Auto-format and auto-fix
+	$(PY) -m ruff check --fix src tests scripts predict.py train.py
+	$(PY) -m ruff format src tests scripts predict.py train.py
+
+test: ## Unit tests (synthetic data; real-data tests run when data/raw is present)
+	$(PY) -m pytest
+
+cv: ## Cluster-grouped cross-validation -> reports/cv_metrics.json
+	$(PY) -m ires_screen -v evaluate --report reports/cv_metrics.json
+
+train: ## Fit on the full training table -> models/ires_screen.joblib
+	$(PY) -m ires_screen -v train
+
+predict: ## make predict INPUT=benchmark.csv  ->  submission_$(TEAM).csv
+	@test -n "$(INPUT)" || (echo "usage: make predict INPUT=path/to/input.csv [TEAM=name]" && exit 1)
+	$(PY) predict.py --input $(INPUT) --output submission_$(TEAM).csv
+
+clean: ## Remove caches and build artefacts (keeps data and models)
+	rm -rf .pytest_cache .ruff_cache .coverage htmlcov build dist src/*.egg-info
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +

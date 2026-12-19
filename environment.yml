@@ -1,0 +1,27 @@
+# Reproducible environment (every library version pinned).
+#   conda env create -f environment.yml && conda activate ires-screen
+# Run from the repository root: the last pip entry installs this package in editable mode.
+# Python 3.13.x with wheels only for the pinned libraries (no compilation needed).
+name: ires-screen
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - pip:
+      # runtime
+      - numpy==2.5.5
+      - pandas==3.1.2
+      - scipy==1.18.1
+      - scikit-learn==1.10.0
+      - joblib==1.6.0
+      - threadpoolctl==3.8.0
+      - pyyaml==6.0.5
+      # figures (scripts/eda_figures.py)
+      - matplotlib==3.11.2
+      # development
+      - pytest==9.2.0
+      - pytest-cov==7.1.0
+      - ruff==0.17.8
+      - pre-commit==4.7.0
+      - -e .
