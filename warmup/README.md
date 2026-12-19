@@ -5,8 +5,9 @@
 Artem (ArtemNCM) prepared the report and summary tables. This directory combines the material
 from `350d9a7` with the audit corrections from `0517677`. The main model uses only the organizer table.
 
-**Open issue.** IRESite was unavailable during collection. The zero count below records a missing
-source. The team has yet to confirm whether the organizers accept this omission.
+**IRESite is optional.** The team clarified that Warm-up does not require this source.
+It was unavailable during collection, so its row contains zero records. We did not test
+its effect on the score.
 
 ## Organizer MPRA table
 

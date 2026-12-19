@@ -73,10 +73,7 @@ class CVResult:
                     "n_train": len(tr),
                     "n_test": len(te),
                     "calibrator": asdict(cal),
-                    "scores": {
-                        key: getattr(report, key.lower())
-                        for key in ("S1", "S2", "S3", "S4", "total")
-                    },
+                    "scores": report.as_dict(),
                 }
                 for i, ((tr, te), cal, report) in enumerate(
                     zip(self.folds, self.fold_calibrators, self.fold_scores, strict=True), start=1

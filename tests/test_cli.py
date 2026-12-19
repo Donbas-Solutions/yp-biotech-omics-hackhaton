@@ -156,6 +156,13 @@ def test_evaluate_writes_metrics_json(workdir, capsys, monkeypatch):
     assert data["seed"] == 7 and data["protocol"] == "nested_cluster_v2"
     assert len(data["folds"]) == 3
     assert sum(f["n_test"] for f in data["folds"]) == 200
+    for fold in data["folds"]:
+        scores = fold["scores"]
+        assert set(scores["cells"]) == {"mtubes", "tcell", "hepa"}
+        for name in ("s2", "s3"):
+            assert sum(c[name] for c in scores["cells"].values()) == pytest.approx(
+                scores[name.upper()]
+            )
     assert all(f["calibrator"]["slope"] > 0 for f in data["folds"])
     totals = pd.Series(f["scores"]["total"] for f in data["folds"])
     assert data["fold_summary"]["mean"] == pytest.approx(totals.mean())

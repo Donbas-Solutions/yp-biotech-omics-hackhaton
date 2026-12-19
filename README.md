@@ -41,5 +41,5 @@ new validation protocol and the hidden benchmark score are pending.
 
 [Historical CV report](reports/cv_metrics.json) · [Exploratory analysis](docs/eda_findings.md) · [CSV checks (Ukrainian)](docs/SUBMISSION.md) · [Team checklist (Ukrainian)](docs/MANUAL.md) · [Slides (Ukrainian, open locally)](docs/presentation.uk.html)
 
-The model uses only the organizer table. The separate Warm-up report lacks IRESite records.
-Organizer acceptance of this omission is pending. The [MIT licence](LICENSE) covers code only.
+The main model uses the organizer table only. IRESite is optional for Warm-up.
+No IRESite records were used. Its effect on the score is unknown. The [MIT licence](LICENSE) covers code only.
