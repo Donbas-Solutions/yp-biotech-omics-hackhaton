@@ -1,0 +1,85 @@
+"""Two-level stacked regressor.
+
+Level 1 (two experts, each produces three numbers = one per cell type):
+  * ``SpectrumKRR``  - sequence similarity (k-mer spectrum kernel ridge regression);
+  * ``PoolModel``    - expected assay-pool offsets from length / composition.
+Level 2: one gradient-boosting regressor per cell type on [basic features, pool offsets, KRR].
+
+Level-1 outputs used to *train* level 2 are out-of-fold (inner cluster-grouped CV), so the stacker
+sees the same kind of noisy level-1 predictions it will get at inference time.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import asdict
+
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingRegressor
+
+from ires_screen.config import Config
+from ires_screen.cv import make_folds
+from ires_screen.features.basic import basic_features
+from ires_screen.features.kmers import kmer_frequencies
+from ires_screen.models.kernel import SpectrumKRR
+from ires_screen.models.pools import PoolModel
+
+
+def pool_features(seqs: Sequence[str]) -> np.ndarray:
+    """Features for the pool classifier: basic descriptors + 1/2/3-mer frequencies (87 columns)."""
+    return np.hstack([basic_features(seqs)] + [kmer_frequencies(seqs, k) for k in (1, 2, 3)])
+
+
+class TwoLevelRegressor:
+    def __init__(self, config: Config) -> None:
+        self.config = config
+
+    # -- level 1 ---------------------------------------------------------------------------
+    def _fit_level1(self, seqs: list[str], X_pool: np.ndarray, Y: np.ndarray):
+        cfg = self.config
+        krr = SpectrumKRR(**asdict(cfg.kernel)).fit(seqs, Y)
+        pool = PoolModel(cfg.pools, seed=cfg.seed).fit(X_pool, Y)
+        return krr, pool
+
+    @staticmethod
+    def _level1_predict(krr: SpectrumKRR, pool: PoolModel, seqs: list[str], X_pool: np.ndarray):
+        return np.hstack([pool.expected_offsets(X_pool), krr.predict(seqs)])
+
+    # -- public API ------------------------------------------------------------------------
+    def fit(self, seqs: Sequence[str], Y: np.ndarray, groups: Sequence[int]) -> TwoLevelRegressor:
+        cfg = self.config
+        seqs = list(seqs)
+        Y = np.asarray(Y, dtype=float)
+        X_pool = pool_features(seqs)
+        X_basic = basic_features(seqs)
+
+        meta = np.zeros((len(seqs), 6))
+        for tr, te in make_folds(Y, groups, cfg.cv.inner_splits, cfg.seed + 1):
+            krr, pool = self._fit_level1([seqs[i] for i in tr], X_pool[tr], Y[tr])
+            meta[te] = self._level1_predict(krr, pool, [seqs[i] for i in te], X_pool[te])
+
+        self.krr_, self.pool_ = self._fit_level1(seqs, X_pool, Y)
+
+        X2 = np.hstack([X_basic, meta])
+        s = cfg.stack
+        self.level2_: list[HistGradientBoostingRegressor] = []
+        for j in range(Y.shape[1]):
+            rows = np.isfinite(Y[:, j])
+            self.level2_.append(
+                HistGradientBoostingRegressor(
+                    max_iter=s.max_iter,
+                    learning_rate=s.learning_rate,
+                    max_leaf_nodes=s.max_leaf_nodes,
+                    min_samples_leaf=s.min_samples_leaf,
+                    l2_regularization=s.l2_regularization,
+                    random_state=cfg.seed,
+                ).fit(X2[rows], Y[rows, j])
+            )
+        return self
+
+    def predict_log2(self, seqs: Sequence[str]) -> np.ndarray:
+        seqs = list(seqs)
+        X_pool = pool_features(seqs)
+        meta = self._level1_predict(self.krr_, self.pool_, seqs, X_pool)
+        X2 = np.hstack([basic_features(seqs), meta])
+        return np.column_stack([m.predict(X2) for m in self.level2_])
