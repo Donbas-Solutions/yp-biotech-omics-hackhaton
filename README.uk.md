@@ -36,9 +36,16 @@ python predict.py --input benchmark.csv --output submission_Donbas_Solutions.csv
 python scripts/check_submission.py submission_Donbas_Solutions.csv --reference benchmark.csv
 ```
 
-За першого запуску `predict.py` навчає модель автоматично. Наступні запуски використовують
-`models/ires_screen.joblib`. Після зміни даних або параметрів додайте `--retrain`.
-Дані, моделі й файли здачі зберігайте локально.
+`predict.py` і `train.py` використовують **ансамбль**: ядро/пули, змішані 50/50 з деревами на ознаках
+складу, мотивів і структури ViennaRNA ([докладніше](docs/ensemble.md)). За першого запуску `predict.py`
+навчає його автоматично й зберігає `models/ires_ensemble.joblib`; наступні запуски користуються цим файлом.
+Щоб підготувати модель заздалегідь, виконайте `python train.py` (або `make train`). Після зміни даних або
+параметрів додайте `--retrain`. Дані, моделі й файли здачі зберігайте локально.
+
+`--model-type base` вибирає лише ядро/пули (`models/ires_screen.joblib`, ViennaRNA не потрібна).
+`python -m ires_screen.ensemble {train,predict}` — псевдонім типових команд.
+Локальна перевірка нижче й `make cv` стосуються ядра/пулів; цифри ансамблю наведено в
+[docs/ensemble.md](docs/ensemble.md).
 
 ## Локальна перевірка
 

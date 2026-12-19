@@ -10,7 +10,14 @@ REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 
 TRAIN_ENV_VAR = "IRES_TRAIN_PATH"
 DEFAULT_TRAIN_PATH = "data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv"
-DEFAULT_MODEL_RELPATH = Path("models") / "ires_screen.joblib"
+#: The two trainable models: the kernel/pool stack alone, and its blend with the tree heads.
+MODEL_KINDS: tuple[str, ...] = ("ensemble", "base")
+DEFAULT_MODEL_KIND = "ensemble"
+DEFAULT_MODEL_RELPATHS: dict[str, Path] = {
+    "base": Path("models") / "ires_screen.joblib",
+    "ensemble": Path("models") / "ires_ensemble.joblib",
+}
+DEFAULT_MODEL_RELPATH = DEFAULT_MODEL_RELPATHS["base"]
 
 
 def resolve_input(path: str | Path) -> Path:
@@ -32,7 +39,9 @@ def train_path(cli_value: str | Path | None, config_value: str | Path = DEFAULT_
     return resolve_input(env if env else config_value)
 
 
-def default_model_path() -> Path:
-    """``<repo>/models/ires_screen.joblib`` from a checkout (same for train and predict)."""
+def default_model_path(kind: str = "base") -> Path:
+    """``<repo>/models/<file>.joblib`` of this model kind (same for train and predict)."""
+    if kind not in DEFAULT_MODEL_RELPATHS:
+        raise ValueError(f"unknown model kind {kind!r}; expected one of {MODEL_KINDS}")
     base = REPO_ROOT if (REPO_ROOT / "pyproject.toml").exists() else Path.cwd()
-    return base / DEFAULT_MODEL_RELPATH
+    return base / DEFAULT_MODEL_RELPATHS[kind]

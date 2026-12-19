@@ -32,15 +32,17 @@ format: ## Auto-format and auto-fix
 test: ## Unit tests (synthetic data; real-data tests run when data/raw is present)
 	$(PY) -m pytest
 
-cv: ## Cluster-grouped cross-validation -> reports/local/cv_metrics.json
+cv: ## Cluster-grouped cross-validation of the kernel/pool model -> reports/local/cv_metrics.json
 	$(PY) -m ires_screen -v evaluate --report reports/local/cv_metrics.json
 
-train: ## Fit on the full training table -> models/ires_screen.joblib
-	$(PY) -m ires_screen -v train
+MODEL ?= ensemble
 
-predict: ## make predict INPUT=benchmark.csv  ->  submission_$(TEAM).csv
-	@test -n "$(INPUT)" || (echo "usage: make predict INPUT=path/to/input.csv [TEAM=name]" && exit 1)
-	$(PY) predict.py --input $(INPUT) --output submission_$(TEAM).csv
+train: ## Fit on the full training table (MODEL=ensemble|base) -> models/ires_ensemble.joblib or ires_screen.joblib
+	$(PY) -m ires_screen -v train --model-type $(MODEL)
+
+predict: ## make predict INPUT=benchmark.csv [MODEL=ensemble|base]  ->  submission_$(TEAM).csv
+	@test -n "$(INPUT)" || (echo "usage: make predict INPUT=path/to/input.csv [TEAM=name] [MODEL=base]" && exit 1)
+	$(PY) predict.py --model-type $(MODEL) --input $(INPUT) --output submission_$(TEAM).csv
 
 clean: ## Remove caches and build artefacts (keeps data and models)
 	rm -rf .pytest_cache .ruff_cache .coverage htmlcov build dist src/*.egg-info

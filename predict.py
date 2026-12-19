@@ -3,8 +3,10 @@
 
     python predict.py --input benchmark.csv --output submission_Donbas_Solutions.csv
 
-Uses ``models/ires_screen.joblib`` when present; otherwise trains from the training table first
-(see README: data location, ``IRES_TRAIN_PATH``). Equivalent to ``ires-screen predict ...``.
+Uses the saved ensemble ``models/ires_ensemble.joblib`` when present; otherwise trains it from the
+training table first (see README: data location, ``IRES_TRAIN_PATH``). ``--model-type base`` selects
+the kernel/pool model alone (``models/ires_screen.joblib``).
+Equivalent to ``ires-screen predict ...``.
 """
 
 import sys

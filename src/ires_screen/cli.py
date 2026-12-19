@@ -1,9 +1,14 @@
-"""Command line interface: ``ires-screen {train,predict,evaluate}``."""
+"""Command line interface: ``ires-screen {train,predict,evaluate}``.
+
+``train`` and ``predict`` use the ensemble (kernel/pool stack + tree heads) unless
+``--model-type base`` asks for the kernel/pool stack alone. ``evaluate`` scores that stack.
+"""
 
 from __future__ import annotations
 
 import argparse
 import dataclasses
+import importlib.util
 import json
 import sys
 from collections.abc import Sequence
@@ -12,8 +17,9 @@ from pathlib import Path
 from ires_screen import __version__
 from ires_screen.config import Config, load_config
 from ires_screen.data import read_input, read_train, write_submission
+from ires_screen.ensemble import DEFAULT_CACHE, EnsemblePipeline
 from ires_screen.evaluation import PRIMARY_REPORT
-from ires_screen.paths import default_model_path, train_path
+from ires_screen.paths import DEFAULT_MODEL_KIND, MODEL_KINDS, default_model_path, train_path
 from ires_screen.pipeline import IRESPipeline, cross_validate
 from ires_screen.utils import configure_logging, get_logger
 
@@ -28,6 +34,22 @@ def _add_common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--seed", type=int, help="override the config seed")
 
 
+def _add_model_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--model-type",
+        choices=MODEL_KINDS,
+        default=DEFAULT_MODEL_KIND,
+        help="ensemble: kernel/pool stack blended with tree heads (needs ViennaRNA, default); "
+        "base: kernel/pool stack alone",
+    )
+    p.add_argument(
+        "--cache",
+        type=Path,
+        default=DEFAULT_CACHE,
+        help="folding-feature cache of the ensemble (default: models/feature_cache)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ires-screen",
@@ -40,8 +62,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     t = sub.add_parser("train", help="fit the model on the training table and save it")
     _add_common(t)
+    _add_model_options(t)
     t.add_argument(
-        "--model", type=Path, help="output model file (default: models/ires_screen.joblib)"
+        "--model",
+        type=Path,
+        help="output model file (default: models/ires_ensemble.joblib, or ires_screen.joblib "
+        "for --model-type base)",
     )
     t.add_argument("--no-calibration", action="store_true", help="skip CV-based calibration")
 
@@ -49,10 +75,19 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common(p)
     p.add_argument("--input", type=Path, required=True, help="CSV with guid and sequence columns")
     p.add_argument("--output", type=Path, required=True, help="submission CSV to write")
-    p.add_argument("--model", type=Path, help="trained model (default: models/ires_screen.joblib)")
+    _add_model_options(p)
+    p.add_argument(
+        "--model",
+        type=Path,
+        help="trained model (default: models/ires_ensemble.joblib, or ires_screen.joblib "
+        "for --model-type base)",
+    )
     p.add_argument("--retrain", action="store_true", help="ignore a saved model and train first")
 
-    e = sub.add_parser("evaluate", help="cluster-grouped cross-validation with leaflet scoring")
+    e = sub.add_parser(
+        "evaluate",
+        help="cluster-grouped cross-validation of the kernel/pool stack with leaflet scoring",
+    )
     _add_common(e)
     e.add_argument("--report", type=Path, default=Path("reports/local/cv_metrics.json"))
     return parser
@@ -76,6 +111,27 @@ def _load_train(args: argparse.Namespace, cfg: Config):
     return read_train(path)
 
 
+def _require_structure_features(kind: str) -> None:
+    """Fail before any long computation if the ensemble cannot fold sequences."""
+    if kind == "ensemble" and importlib.util.find_spec("RNA") is None:
+        raise SystemExit(
+            "The ensemble needs ViennaRNA (installed by environment.yml; "
+            'or: pip install -e ".[structure]").\n'
+            "Use --model-type base for the kernel/pool model alone."
+        )
+
+
+def _fit(kind: str, cfg: Config, df, args: argparse.Namespace):
+    _require_structure_features(kind)
+    if kind == "ensemble":
+        return EnsemblePipeline(cfg).fit(df, args.cache)
+    return IRESPipeline(cfg).fit(df)
+
+
+def _load(kind: str, path: Path):
+    return (EnsemblePipeline if kind == "ensemble" else IRESPipeline).load(path)
+
+
 def _protect_destination(destination: Path, **sources: Path | None) -> None:
     for name, path in sources.items():
         if path is None:
@@ -88,7 +144,7 @@ def _protect_destination(destination: Path, **sources: Path | None) -> None:
 
 def _cmd_train(args: argparse.Namespace) -> int:
     cfg = _config(args)
-    destination = args.model or default_model_path()
+    destination = args.model or default_model_path(args.model_type)
     _protect_destination(
         destination, config=args.config, train=train_path(args.train, cfg.data.train_path)
     )
@@ -96,28 +152,29 @@ def _cmd_train(args: argparse.Namespace) -> int:
         cfg = dataclasses.replace(
             cfg, calibration=dataclasses.replace(cfg.calibration, enabled=False)
         )
-    model = IRESPipeline(cfg).fit(_load_train(args, cfg))
-    out = model.save(destination)
+    df = _load_train(args, cfg)
+    out = _fit(args.model_type, cfg, df, args).save(destination)
     print(f"model saved to {out}")
     return 0
 
 
 def _describe_saved_model(
-    model: IRESPipeline, path: Path, args: argparse.Namespace, cfg: Config
+    model: IRESPipeline | EnsemblePipeline, path: Path, args: argparse.Namespace, cfg: Config
 ) -> None:
-    meta = model.meta_
+    core = model.base_ if isinstance(model, EnsemblePipeline) else model
+    meta = core.meta_
     log.info(
         "Loaded %s (format=%s, seed=%s, commit=%s, trained_at=%s)",
         path,
         meta["format"],
-        model.config.seed,
+        core.config.seed,
         meta.get("git_commit") or "unknown",
         meta.get("trained_at", "unknown"),
     )
     ignored = []
-    if args.seed is not None and args.seed != model.config.seed:
-        ignored.append(f"--seed={args.seed} (saved seed={model.config.seed})")
-    if args.config is not None and cfg != model.config:
+    if args.seed is not None and args.seed != core.config.seed:
+        ignored.append(f"--seed={args.seed} (saved seed={core.config.seed})")
+    if args.config is not None and cfg != core.config:
         ignored.append(f"--config={args.config}")
     if args.train is not None:
         ignored.append(f"--train={args.train}")
@@ -131,7 +188,7 @@ def _describe_saved_model(
 
 def _cmd_predict(args: argparse.Namespace) -> int:
     cfg = _config(args)
-    model_path = args.model or default_model_path()
+    model_path = args.model or default_model_path(args.model_type)
     training = train_path(args.train, cfg.data.train_path)
     _protect_destination(
         args.output, input=args.input, model=model_path, config=args.config, train=training
@@ -143,10 +200,14 @@ def _cmd_predict(args: argparse.Namespace) -> int:
         raise SystemExit(str(exc)) from exc
     if args.retrain or not model_path.exists():
         log.info("no saved model at %s (or --retrain): training first", model_path)
-        model = IRESPipeline(cfg).fit(_load_train(args, cfg))
+        model = _fit(args.model_type, cfg, _load_train(args, cfg), args)
         model.save(model_path)
     else:
-        model = IRESPipeline.load(model_path)
+        _require_structure_features(args.model_type)
+        try:
+            model = _load(args.model_type, model_path)
+        except TypeError as exc:
+            raise SystemExit(f"{exc}\nPass --model-type to match the saved model.") from exc
         _describe_saved_model(model, model_path, args, cfg)
     submission = model.predict_submission(df_in)
     if not submission[["guid", "sequence"]].equals(df_in[["guid", "sequence"]]):

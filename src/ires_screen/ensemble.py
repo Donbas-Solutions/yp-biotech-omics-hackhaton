@@ -6,15 +6,16 @@ composition, motif and structure features: active ranking). A 50/50 blend of the
 out-of-fold scores reaches ~37.4-37.8 and beats the better model in every outer fold
 (cluster-bootstrap gain +1.3, 90 % interval 0.6-1.9). See docs/ensemble.md.
 
-    python -m ires_screen.ensemble train   [--train TSV] [--model models/ires_ensemble.joblib]
-    python -m ires_screen.ensemble predict --input benchmark.csv --output submission_Team.csv
+    ires-screen train                       # fits and saves models/ires_ensemble.joblib
+    ires-screen predict --input benchmark.csv --output submission_Team.csv
+
+``python -m ires_screen.ensemble {train,predict}`` is an alias of the same two commands.
 
 Needs ViennaRNA (``pip install -e ".[structure]"``).
 """
 
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -23,16 +24,16 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from ires_screen.config import Config, load_config
-from ires_screen.data import log2_targets, make_submission, read_input, read_train, write_submission
-from ires_screen.paths import REPO_ROOT, train_path
+from ires_screen.config import Config
+from ires_screen.data import log2_targets, make_submission
+from ires_screen.paths import REPO_ROOT, default_model_path
 from ires_screen.pipeline import IRESPipeline, _calibration_oof
 
 if TYPE_CHECKING:
     from irespred.data import FeatureSet
 
 WEIGHT_TREES = 0.5  # weight of the tree-head model in the z-score blend
-DEFAULT_MODEL = REPO_ROOT / "models" / "ires_ensemble.joblib"
+DEFAULT_MODEL = default_model_path("ensemble")
 DEFAULT_CACHE = REPO_ROOT / "models" / "feature_cache"  # git-ignored (models/*)
 
 
@@ -111,34 +112,13 @@ class EnsemblePipeline:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    t = sub.add_parser("train")
-    t.add_argument("--train")
-    t.add_argument("--model", type=Path, default=DEFAULT_MODEL)
-    t.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
-    p = sub.add_parser("predict")
-    p.add_argument("--input", required=True)
-    p.add_argument("--output", required=True, type=Path)
-    p.add_argument("--model", type=Path, default=DEFAULT_MODEL)
-    a = ap.parse_args(argv)
-    if a.cmd == "train":
-        cfg = load_config(None)
-        df = read_train(train_path(a.train, cfg.data.train_path))
-        out = EnsemblePipeline(cfg).fit(df, a.cache).save(a.model)
-        print(f"ensemble saved to {out}")
-        return 0
-    if a.output.resolve() in {Path(a.input).resolve(), a.model.resolve()}:
-        raise SystemExit("Refusing to overwrite the input or the model")
-    df_in = read_input(a.input)
-    sub_df = EnsemblePipeline.load(a.model).predict_submission(df_in)
-    if not sub_df[["guid", "sequence"]].equals(df_in[["guid", "sequence"]]):
-        raise SystemExit("Submission keys differ from the input CSV")
-    write_submission(sub_df, a.output)
-    print(f"wrote {len(df_in)} predictions to {a.output}")
-    return 0
+    """``python -m ires_screen.ensemble {train,predict}``: the shared CLI with this model type."""
+    from ires_screen.cli import main as cli_main
+
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args or args[0] not in {"train", "predict"}:
+        raise SystemExit("usage: python -m ires_screen.ensemble {train,predict} [options]")
+    return cli_main([args[0], "--model-type", "ensemble", *args[1:]])
 
 
 if __name__ == "__main__":

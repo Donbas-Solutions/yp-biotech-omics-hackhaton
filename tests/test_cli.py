@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import logging
 import subprocess
@@ -12,7 +13,12 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from ires_screen.cli import main
+from ires_screen import cli
+from ires_screen.cli import build_parser, main
+from ires_screen.paths import default_model_path
+
+HAS_RNA = importlib.util.find_spec("RNA") is not None
+needs_rna = pytest.mark.skipif(not HAS_RNA, reason="the ensemble needs ViennaRNA")
 
 SMALL_YAML = """\
 seed: 7
@@ -34,7 +40,14 @@ def workdir(tmp_path, synthetic_df):
 
 def test_train_then_predict_writes_a_valid_submission(workdir, capsys, caplog):
     caplog.set_level(logging.INFO, logger="ires_screen.cli")
-    common = ["--config", str(workdir / "small.yaml"), "--train", str(workdir / "train.tsv")]
+    common = [
+        "--model-type",
+        "base",
+        "--config",
+        str(workdir / "small.yaml"),
+        "--train",
+        str(workdir / "train.tsv"),
+    ]
     model = workdir / "model.joblib"
     assert main(["train", *common, "--model", str(model)]) == 0
     assert model.exists()
@@ -43,6 +56,8 @@ def test_train_then_predict_writes_a_valid_submission(workdir, capsys, caplog):
         main(
             [
                 "predict",
+                "--model-type",
+                "base",
                 "--model",
                 str(model),
                 "--input",
@@ -65,6 +80,8 @@ def test_train_then_predict_writes_a_valid_submission(workdir, capsys, caplog):
     main(
         [
             "predict",
+            "--model-type",
+            "base",
             "--model",
             str(model),
             "--input",
@@ -118,6 +135,8 @@ def test_predict_trains_on_demand_when_no_model_exists(workdir):
     rc = main(
         [
             "predict",
+            "--model-type",
+            "base",
             "--config",
             str(workdir / "small.yaml"),
             "--train",
@@ -179,7 +198,17 @@ def test_evaluate_writes_metrics_json(workdir, capsys, monkeypatch):
 
 def test_missing_training_table_is_a_clear_error(workdir):
     with pytest.raises(SystemExit, match="training table not found"):
-        main(["train", "--train", str(workdir / "nope.tsv"), "--model", str(workdir / "m.joblib")])
+        main(
+            [
+                "train",
+                "--model-type",
+                "base",
+                "--train",
+                str(workdir / "nope.tsv"),
+                "--model",
+                str(workdir / "m.joblib"),
+            ]
+        )
 
 
 def test_seed_flag_overrides_config(workdir):
@@ -200,7 +229,8 @@ def test_seed_flag_overrides_config(workdir):
     assert json.loads(report.read_text(encoding="utf-8"))["seed"] == 11
 
 
-def test_submission_rehearsal(workdir, record_property):
+@pytest.mark.parametrize("kind", ["base", pytest.param("ensemble", marks=needs_rna)])
+def test_submission_rehearsal(workdir, record_property, kind):
     """Use real entry points from a clean directory, with synthetic data only."""
     root = Path(__file__).resolve().parents[1]
     benchmark = workdir / "input.csv"
@@ -226,11 +256,23 @@ def test_submission_rehearsal(workdir, record_property):
     checker = "scripts/check_submission.py"
     run(checker, "--input-only", benchmark)
     t0 = time.perf_counter()
-    run("train.py", "--config", "small.yaml", "--train", "train.tsv", "--model", model)
+    run(
+        "train.py",
+        "--model-type",
+        kind,
+        "--config",
+        "small.yaml",
+        "--train",
+        "train.tsv",
+        "--model",
+        model,
+    )
     t1 = time.perf_counter()
     # Missing training path makes unexpected automatic retraining a test failure.
     run(
         "predict.py",
+        "--model-type",
+        kind,
         "--model",
         model,
         "--train",
@@ -246,3 +288,78 @@ def test_submission_rehearsal(workdir, record_property):
     assert len(pd.read_csv(output)) == len(incoming)
     record_property("train_seconds", round(t1 - t0, 2))
     record_property("predict_seconds", round(t2 - t1, 2))
+
+
+def test_the_ensemble_is_the_default_model_type():
+    parser = build_parser()
+    for command in ("train", "predict"):
+        extra = ["--input", "i.csv", "--output", "o.csv"] if command == "predict" else []
+        assert parser.parse_args([command, *extra]).model_type == "ensemble"
+        assert parser.parse_args([command, *extra, "--model-type", "base"]).model_type == "base"
+    with pytest.raises(SystemExit):
+        parser.parse_args(["train", "--model-type", "nonsense"])
+
+
+def test_each_model_type_has_its_own_default_file():
+    base, ensemble = default_model_path("base"), default_model_path("ensemble")
+    assert base.name == "ires_screen.joblib" and ensemble.name == "ires_ensemble.joblib"
+    assert base.parent == ensemble.parent
+    assert default_model_path() == base
+    with pytest.raises(ValueError, match="unknown model kind"):
+        default_model_path("other")
+
+
+def test_ensemble_without_viennarna_fails_before_any_work(workdir, monkeypatch):
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+    model = workdir / "ens.joblib"
+    with pytest.raises(SystemExit, match=r"(?s)ViennaRNA.*--model-type base"):
+        main(["train", "--train", str(workdir / "train.tsv"), "--model", str(model)])
+    assert not model.exists()
+    out = workdir / "submission.csv"
+    with pytest.raises(SystemExit, match="ViennaRNA"):
+        main(
+            [
+                "predict",
+                "--train",
+                str(workdir / "train.tsv"),
+                "--model",
+                str(model),
+                "--input",
+                str(workdir / "input.csv"),
+                "--output",
+                str(out),
+            ]
+        )
+    assert not out.exists() and not model.exists()
+
+
+def test_ensemble_module_is_an_alias_of_the_shared_cli(monkeypatch):
+    from ires_screen import ensemble
+
+    seen = []
+    monkeypatch.setattr(cli, "main", lambda argv: seen.append(list(argv)) or 0)
+    assert ensemble.main(["train", "--model", "m.joblib"]) == 0
+    assert seen == [["train", "--model-type", "ensemble", "--model", "m.joblib"]]
+    with pytest.raises(SystemExit, match="usage"):
+        ensemble.main(["evaluate"])
+
+
+@needs_rna
+def test_wrong_model_type_for_a_saved_model_is_a_clear_error(workdir):
+    base_model = workdir / "base.joblib"
+    common = ["--config", str(workdir / "small.yaml"), "--train", str(workdir / "train.tsv")]
+    assert main(["train", "--model-type", "base", *common, "--model", str(base_model)]) == 0
+    with pytest.raises(SystemExit, match="--model-type"):
+        main(
+            [
+                "predict",
+                "--model-type",
+                "ensemble",
+                "--model",
+                str(base_model),
+                "--input",
+                str(workdir / "input.csv"),
+                "--output",
+                str(workdir / "out.csv"),
+            ]
+        )

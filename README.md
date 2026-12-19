@@ -30,8 +30,16 @@ python predict.py --input benchmark.csv --output submission_Donbas_Solutions.csv
 python scripts/check_submission.py submission_Donbas_Solutions.csv --reference benchmark.csv
 ```
 
-On the first run, `predict.py` trains automatically. Subsequent runs reuse `models/ires_screen.joblib`.
-Pass `--retrain` after changing the training data or settings. Keep data, models and submissions local.
+`predict.py` and `train.py` use the **ensemble**: the kernel/pool stack blended 50/50 with tree heads on
+composition, motif and ViennaRNA structure features ([details](docs/ensemble.md)). On the first run,
+`predict.py` trains it automatically and saves `models/ires_ensemble.joblib`; later runs reuse that file.
+To prepare it in advance, run `python train.py` (or `make train`). Pass `--retrain` after changing the
+training data or settings. Keep data, models and submissions local.
+
+`--model-type base` selects the kernel/pool stack alone (`models/ires_screen.joblib`, no ViennaRNA needed).
+`python -m ires_screen.ensemble {train,predict}` is an alias of the default commands.
+The local validation below and `make cv` concern the kernel/pool stack; the ensemble figures are in
+[docs/ensemble.md](docs/ensemble.md).
 
 ## Hepatocyte bonus
 
