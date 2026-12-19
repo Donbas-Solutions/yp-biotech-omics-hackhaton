@@ -49,6 +49,15 @@ class PoolConfig:
     learning_rate: float = 0.1
     max_leaf_nodes: int = 8
     min_samples_leaf: int = 3
+    #: L2 regularisation of the classifier. Without it multiclass boosting occasionally collapses
+    #: to a near-constant prediction when the features separate the pools almost perfectly.
+    l2_regularization: float = 1.0
+    #: The fit is retried with stronger regularisation when training accuracy is below this.
+    min_train_accuracy: float = 0.5
+    #: Neighbour votes: similarity-weighted pool labels of the most similar training sequences.
+    use_neighbour_votes: bool = True
+    vote_k: int = 6
+    vote_power: float = 10.0
 
 
 @dataclass(frozen=True)

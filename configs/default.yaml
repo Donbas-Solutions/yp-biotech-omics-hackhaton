@@ -23,6 +23,11 @@ pools:               # assay-pool discovery + classifier (level 1)
   learning_rate: 0.1
   max_leaf_nodes: 8
   min_samples_leaf: 3
+  l2_regularization: 1.0      # prevents rare collapse of the multiclass boosting
+  min_train_accuracy: 0.5     # below this the fit is retried with stronger regularisation
+  use_neighbour_votes: true   # pool labels of the most similar training sequences as features
+  vote_k: 6
+  vote_power: 10.0
 
 stack:               # level-2 gradient boosting, one model per cell type
   max_iter: 400

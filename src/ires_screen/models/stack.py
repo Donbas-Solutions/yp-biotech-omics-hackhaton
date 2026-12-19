@@ -35,30 +35,31 @@ class TwoLevelRegressor:
         self.config = config
 
     # -- level 1 ---------------------------------------------------------------------------
-    def _fit_level1(self, seqs: list[str], X_pool: np.ndarray, Y: np.ndarray):
+    def _fit_level1(self, seqs: list[str], X_pool: np.ndarray, Y: np.ndarray, groups: np.ndarray):
         cfg = self.config
         krr = SpectrumKRR(**asdict(cfg.kernel)).fit(seqs, Y)
-        pool = PoolModel(cfg.pools, seed=cfg.seed).fit(X_pool, Y)
+        pool = PoolModel(cfg.pools, seed=cfg.seed).fit(seqs, X_pool, Y, groups)
         return krr, pool
 
     @staticmethod
     def _level1_predict(krr: SpectrumKRR, pool: PoolModel, seqs: list[str], X_pool: np.ndarray):
-        return np.hstack([pool.expected_offsets(X_pool), krr.predict(seqs)])
+        return np.hstack([pool.expected_offsets(seqs, X_pool), krr.predict(seqs)])
 
     # -- public API ------------------------------------------------------------------------
     def fit(self, seqs: Sequence[str], Y: np.ndarray, groups: Sequence[int]) -> TwoLevelRegressor:
         cfg = self.config
         seqs = list(seqs)
         Y = np.asarray(Y, dtype=float)
+        groups = np.asarray(groups)
         X_pool = pool_features(seqs)
         X_basic = basic_features(seqs)
 
         meta = np.zeros((len(seqs), 6))
         for tr, te in make_folds(Y, groups, cfg.cv.inner_splits, cfg.seed + 1):
-            krr, pool = self._fit_level1([seqs[i] for i in tr], X_pool[tr], Y[tr])
+            krr, pool = self._fit_level1([seqs[i] for i in tr], X_pool[tr], Y[tr], groups[tr])
             meta[te] = self._level1_predict(krr, pool, [seqs[i] for i in te], X_pool[te])
 
-        self.krr_, self.pool_ = self._fit_level1(seqs, X_pool, Y)
+        self.krr_, self.pool_ = self._fit_level1(seqs, X_pool, Y, groups)
 
         X2 = np.hstack([X_basic, meta])
         s = cfg.stack
