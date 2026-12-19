@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from ires_screen.cv import activity_pattern, make_folds
 from ires_screen.data import log2_targets
@@ -35,3 +36,8 @@ def test_folds_are_deterministic_and_seed_dependent(synthetic_df):
 def test_activity_pattern_bitmask_and_nan():
     Y = np.array([[1, -1, -1], [-1, 1, 1], [1, 1, np.nan], [-1, -1, -1]], dtype=float)
     assert activity_pattern(Y).tolist() == [1, 6, 3, 0]
+
+
+def test_nested_partition_requires_enough_groups():
+    with pytest.raises(ValueError, match="distinct clusters"):
+        make_folds(np.zeros((10, 3)), np.arange(10) % 2, 3, seed=42)

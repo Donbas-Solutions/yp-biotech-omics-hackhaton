@@ -43,6 +43,10 @@ def test_guard_catches_forced_adds_and_deleted_history(tmp_path):
         "warmup/warmup_dataset.tsv",
         "submission_Team.csv",
         "model.joblib",
+        "outputs/cv_summary_cluster.json",
+        "cache/features.dat",
+        "reports/local/cv_metrics.json",
+        "rehearsal.log",
         "warmup/data_rfam/source.fa.gz",
         "backup/DATA.CSV",
     ]

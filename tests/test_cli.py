@@ -3,7 +3,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import subprocess
+import sys
+import time
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -146,13 +150,19 @@ def test_evaluate_writes_metrics_json(workdir, capsys, monkeypatch):
     assert rc == 0
     data = json.loads(report.read_text(encoding="utf-8"))
     assert {"all_raw", "all_calibrated"} <= set(data["reports"])
-    assert data["seed"] == 7 and data["calibrator"]["slope"] > 0
+    assert data["seed"] == 7 and data["protocol"] == "nested_cluster_v1"
+    assert len(data["folds"]) == 3
+    assert sum(f["n_test"] for f in data["folds"]) == 200
+    assert all(f["calibrator"]["slope"] > 0 for f in data["folds"])
+    totals = pd.Series(f["scores"]["total"] for f in data["folds"])
+    assert data["fold_summary"]["mean"] == pytest.approx(totals.mean())
+    assert data["fold_summary"]["sd_over_folds"] == pytest.approx(totals.std())
     assert data["git_commit"] == "abc1234"
     assert datetime.fromisoformat(data["started_at"]).tzinfo is not None
     assert data["input_sha256"] == hashlib.sha256((workdir / "train.tsv").read_bytes()).hexdigest()
     assert data["primary_report"] == "all_calibrated_leaflet_rhi"
     assert set(data["experimental_reports"]) == data["reports"].keys() - {data["primary_report"]}
-    assert "same pooled" in data["note"]
+    assert "inside its outer training split only" in data["note"]
     output = capsys.readouterr().out
     assert output.index("Primary CV") < output.index("Experimental CV")
 
@@ -178,3 +188,51 @@ def test_seed_flag_overrides_config(workdir):
         ]
     )
     assert json.loads(report.read_text(encoding="utf-8"))["seed"] == 11
+
+
+def test_submission_rehearsal(workdir, record_property):
+    """Use real entry points from a clean directory, with synthetic data only."""
+    root = Path(__file__).resolve().parents[1]
+    benchmark = workdir / "input.csv"
+    training = pd.read_csv(workdir / "train.tsv", sep="\t")
+    incoming = pd.read_csv(benchmark, dtype=str)
+    assert set(training.guid).isdisjoint(incoming.guid)
+    incoming.loc[:1, "guid"] = ["00012", "NA"]
+    for col in ("rel_mtubes", "rel_tcell", "rel_hepa"):
+        incoming[col] = ""
+    incoming.to_csv(benchmark, index=False)
+    original = benchmark.read_bytes()
+    model = workdir / "local.joblib"
+    output = workdir / "submission.csv"
+
+    def run(script, *args):
+        return subprocess.run(
+            [sys.executable, str(root / script), *args],
+            cwd=workdir,
+            check=True,
+            capture_output=True,
+        )
+
+    checker = "scripts/check_submission.py"
+    run(checker, "--input-only", benchmark)
+    t0 = time.perf_counter()
+    run("train.py", "--config", "small.yaml", "--train", "train.tsv", "--model", model)
+    t1 = time.perf_counter()
+    # Missing training path makes unexpected automatic retraining a test failure.
+    run(
+        "predict.py",
+        "--model",
+        model,
+        "--train",
+        "absent.tsv",
+        "--input",
+        benchmark,
+        "--output",
+        output,
+    )
+    t2 = time.perf_counter()
+    run(checker, output, "--reference", benchmark)
+    assert original == benchmark.read_bytes()
+    assert len(pd.read_csv(output)) == len(incoming)
+    record_property("train_seconds", round(t1 - t0, 2))
+    record_property("predict_seconds", round(t2 - t1, 2))

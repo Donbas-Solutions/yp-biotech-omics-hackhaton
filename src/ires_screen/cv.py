@@ -32,6 +32,8 @@ def make_folds(
     family: Sequence[str] | None = None,
 ) -> list[Fold]:
     """Folds in which no identity cluster is split between train and test."""
+    if len(np.unique(groups)) < n_splits:
+        raise ValueError(f"Need at least {n_splits} distinct clusters in this training partition")
     labels = stratification_labels(Y, family)
     splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
     with warnings.catch_warnings():

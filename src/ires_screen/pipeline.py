@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import time
 import warnings
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -38,7 +38,8 @@ class CVResult:
     folds: list[Fold]
     oof_raw: np.ndarray
     oof_calibrated: np.ndarray
-    calibrator: CommonSlopeCalibrator
+    fold_calibrators: list[CommonSlopeCalibrator]
+    fold_scores: list[ScoreReport]
     reports: dict[str, ScoreReport]
     seconds: float
     started_at: str
@@ -47,15 +48,36 @@ class CVResult:
 
     def to_dict(self, config: Config) -> dict:
         note = (
-            "Local cross-validation. The primary report uses the official S3 thresholds. "
+            "Local nested cluster CV. Primary score pools held-out predictions with fixed "
+            "official thresholds. Fold scores use the same thresholds and are diagnostic. "
             "Experimental reports use thresholds estimated from each evaluation set."
         )
         if config.calibration.enabled:
-            note += (
-                " The calibrator was fitted and evaluated on the same pooled out-of-fold "
-                "predictions and labels. Its S3 estimate may be optimistic."
-            )
+            note += " Each calibrator was fitted inside its outer training split only."
+        else:
+            note += " Calibration disabled (identity)."
+        totals = [report.total for report in self.fold_scores]
         return {
+            "protocol": "nested_cluster_v1",
+            "fold_summary": {
+                "mean": float(np.mean(totals)),
+                "sd_over_folds": float(np.std(totals, ddof=1)),
+            },
+            "folds": [
+                {
+                    "fold": i,
+                    "n_train": len(tr),
+                    "n_test": len(te),
+                    "calibrator": asdict(cal),
+                    "scores": {
+                        key: getattr(report, key.lower())
+                        for key in ("S1", "S2", "S3", "S4", "total")
+                    },
+                }
+                for i, ((tr, te), cal, report) in enumerate(
+                    zip(self.folds, self.fold_calibrators, self.fold_scores, strict=True), start=1
+                )
+            ],
             "primary_report": PRIMARY_REPORT,
             "experimental_reports": [name for name in self.reports if name != PRIMARY_REPORT],
             "started_at": self.started_at,
@@ -64,10 +86,6 @@ class CVResult:
             "seed": config.seed,
             "n_splits": len(self.folds),
             "seconds": round(self.seconds, 1),
-            "calibrator": {
-                "slope": self.calibrator.slope,
-                "intercepts": list(self.calibrator.intercepts),
-            },
             "reports": {k: v.as_dict() for k, v in self.reports.items()},
             "note": note,
             "config": config.to_dict(),
@@ -75,23 +93,41 @@ class CVResult:
         }
 
 
+def _calibration_oof(df: pd.DataFrame, config: Config) -> np.ndarray:
+    """Raw out-of-fold predictions on the current training partition only."""
+    seqs = df["sequence"].tolist()
+    Y = log2_targets(df)
+    groups = df["cluster"].to_numpy()
+    folds = make_folds(Y, groups, config.cv.n_splits, config.seed, _family(df))
+    oof = np.full(Y.shape, np.nan)
+    for tr, te in folds:
+        model = TwoLevelRegressor(config).fit([seqs[j] for j in tr], Y[tr], groups[tr])
+        oof[te] = model.predict_log2([seqs[j] for j in te])
+    return oof
+
+
 def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
-    """Cluster-grouped K-fold of the whole two-level model; scores raw and calibrated OOF."""
+    """Hold out whole clusters from the complete fit, including calibration."""
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     commit = git_commit()
     seed_everything(config.seed)
     t0 = time.perf_counter()
-    seqs = df["sequence"].tolist()
     Y = log2_targets(df)
     groups = df["cluster"].to_numpy()
     family = _family(df)
 
     folds = make_folds(Y, groups, config.cv.n_splits, config.seed, family)
     oof = np.full(Y.shape, np.nan)
+    oof_cal = np.full_like(oof, np.nan)
+    calibrators = []
+    fold_scores = []
     for i, (tr, te) in enumerate(folds, start=1):
         t1 = time.perf_counter()
-        model = TwoLevelRegressor(config).fit([seqs[j] for j in tr], Y[tr], groups[tr])
-        oof[te] = model.predict_log2([seqs[j] for j in te])
+        pipeline = IRESPipeline(config).fit(df.iloc[tr])
+        oof[te] = pipeline._predict_raw(df["sequence"].iloc[te].tolist())
+        oof_cal[te] = pipeline.calibrator_.transform(oof[te])
+        calibrators.append(pipeline.calibrator_)
+        fold_scores.append(score(Y[te], oof_cal[te]))
         log.info(
             "fold %d/%d: train=%d test=%d (%.0fs)",
             i,
@@ -100,12 +136,6 @@ def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
             len(te),
             time.perf_counter() - t1,
         )
-
-    if config.calibration.enabled:
-        calibrator = CommonSlopeCalibrator.fit(oof, Y, config.calibration.slope_grid)
-    else:
-        calibrator = CommonSlopeCalibrator.identity()
-    oof_cal = calibrator.transform(oof)
 
     r_hi = constant_baseline_rmse(Y)
     reports = {
@@ -123,7 +153,8 @@ def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
         folds,
         oof,
         oof_cal,
-        calibrator,
+        calibrators,
+        fold_scores,
         reports,
         time.perf_counter() - t0,
         started_at=started_at,
@@ -150,7 +181,7 @@ class IRESPipeline:
         if cfg.calibration.enabled:
             if oof_raw is None:
                 log.info("running cross-validation to fit the calibrator")
-                oof_raw = cross_validate(df, cfg).oof_raw
+                oof_raw = _calibration_oof(df, cfg)
             self.calibrator_ = CommonSlopeCalibrator.fit(oof_raw, Y, cfg.calibration.slope_grid)
             log.info(
                 "calibrator: slope=%.2f intercepts=%s",
@@ -172,10 +203,12 @@ class IRESPipeline:
         }
         return self
 
+    def _predict_raw(self, seqs: list[str]) -> np.ndarray:
+        return self.regressor_.predict_log2([normalize_sequence(s) for s in seqs])
+
     def predict_log2(self, seqs: list[str]) -> np.ndarray:
         """Calibrated log2 predictions, shape (n, 3) in the order mtubes, tcell, hepa."""
-        clean = [normalize_sequence(s) for s in seqs]
-        return self.calibrator_.transform(self.regressor_.predict_log2(clean))
+        return self.calibrator_.transform(self._predict_raw(seqs))
 
     def predict_submission(self, df_in: pd.DataFrame) -> pd.DataFrame:
         """Submission-format table for an input with ``guid`` and ``sequence`` columns."""

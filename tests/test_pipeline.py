@@ -8,6 +8,7 @@ from scipy.stats import spearmanr
 
 from ires_screen.data import log2_targets, validate_submission
 from ires_screen.pipeline import IRESPipeline, cross_validate
+from ires_screen.scoring import score
 
 
 @pytest.fixture(scope="module")
@@ -23,11 +24,37 @@ def test_cross_validation_learns_the_synthetic_structure(cv_result):
     assert set(cv_result.reports) >= {"all_raw", "all_calibrated", "picornaviridae_calibrated"}
 
 
-def test_calibration_never_changes_the_ranking_blocks(cv_result):
-    raw, cal = cv_result.reports["all_raw"], cv_result.reports["all_calibrated"]
-    assert cal.s1 == pytest.approx(raw.s1)
-    assert cal.s2 == pytest.approx(raw.s2)
-    assert cal.s4 == pytest.approx(raw.s4)
+def test_calibration_preserves_ranking_within_each_fold(cv_result, synthetic_df):
+    # Different outer fits can change the relative order across folds.
+    truth = log2_targets(synthetic_df)
+    for (_, te), cal in zip(cv_result.folds, cv_result.fold_scores, strict=True):
+        raw = score(truth[te], cv_result.oof_raw[te])
+        assert cal.s1 == pytest.approx(raw.s1)
+        assert cal.s2 == pytest.approx(raw.s2)
+        assert cal.s4 == pytest.approx(raw.s4)
+
+
+def test_outer_labels_never_enter_calibration(synthetic_df, small_config, monkeypatch):
+    import ires_screen.pipeline as module
+
+    fixed = module.make_folds(
+        log2_targets(synthetic_df), synthetic_df.cluster, 3, small_config.seed, synthetic_df.family
+    )
+    original = module.make_folds
+
+    def fixed_outer(Y, *args):
+        return fixed if len(Y) == len(synthetic_df) else original(Y, *args)
+
+    monkeypatch.setattr(module, "make_folds", fixed_outer)
+    tr, te = fixed[0]
+    expected = IRESPipeline(small_config).fit(synthetic_df.iloc[tr])
+    changed = synthetic_df.copy()
+    changed.loc[te, "log2_mtubes"] = 100.0
+    result = cross_validate(changed, small_config)
+    assert result.fold_calibrators[0] == expected.calibrator_
+    np.testing.assert_allclose(
+        result.oof_calibrated[te], expected.predict_log2(synthetic_df.sequence.iloc[te].tolist())
+    )
 
 
 def test_pipeline_fit_predict_contract(synthetic_df, small_config, cv_result):

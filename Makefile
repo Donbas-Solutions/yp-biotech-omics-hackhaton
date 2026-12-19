@@ -32,8 +32,8 @@ format: ## Auto-format and auto-fix
 test: ## Unit tests (synthetic data; real-data tests run when data/raw is present)
 	$(PY) -m pytest
 
-cv: ## Cluster-grouped cross-validation -> reports/cv_metrics.json
-	$(PY) -m ires_screen -v evaluate --report reports/cv_metrics.json
+cv: ## Cluster-grouped cross-validation -> reports/local/cv_metrics.json
+	$(PY) -m ires_screen -v evaluate --report reports/local/cv_metrics.json
 
 train: ## Fit on the full training table -> models/ires_screen.joblib
 	$(PY) -m ires_screen -v train

@@ -68,6 +68,10 @@ data_iresite/
 
 # --- Generated reports: metrics JSON and figures are tracked, bulky/derived tables are not.
 reports/oof_*
+/reports/local/
+/outputs/
+/cache/
+*.log
 
 # --- Editors / OS
 .DS_Store

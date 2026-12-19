@@ -53,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     e = sub.add_parser("evaluate", help="cluster-grouped cross-validation with leaflet scoring")
     _add_common(e)
-    e.add_argument("--report", type=Path, default=Path("reports/cv_metrics.json"))
+    e.add_argument("--report", type=Path, default=Path("reports/local/cv_metrics.json"))
     return parser
 
 
@@ -164,6 +164,8 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
     result = cross_validate(df, cfg)
     payload = result.to_dict(cfg)
     print(payload["note"])
+    summary = payload["fold_summary"]
+    print(f"Fold mean {summary['mean']:.2f}, SD {summary['sd_over_folds']:.2f}")
     for name, report in result.reports.items():
         label = "Primary CV (official thresholds)" if name == PRIMARY_REPORT else "Experimental CV"
         print(f"\n== {label} / {name} ==\n{report.format()}")

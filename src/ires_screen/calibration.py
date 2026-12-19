@@ -4,7 +4,7 @@ Why this exists: S1 (AUPRC), S2 (Spearman on actives) and S4 (Spearman of cell-t
 are invariant to a *common* positive rescaling ``y -> a_c + s * y`` (per-cell intercepts, one shared
 slope), whereas S3 (log2-RMSE on true actives) is not. A regressor trained on the strongly bimodal
 data over-spreads its predictions; shrinking them towards the actives' mean with a shared slope
-recovers S3 points without touching the other three blocks.
+can affect S3. Rank invariance holds within one fitted map, not across separate folds.
 """
 
 from __future__ import annotations
