@@ -34,6 +34,10 @@ def read_train(path: str | Path) -> pd.DataFrame:
     df = pd.read_csv(BytesIO(raw), sep="\t")
     df.attrs["input_sha256"] = hashlib.sha256(raw).hexdigest()
     _require(df, TRAIN_REQUIRED, str(path))
+    # Read identifiers literally without changing missing-value handling in measurement columns.
+    df["guid"] = pd.read_csv(
+        BytesIO(raw), sep="\t", usecols=["guid"], dtype=str, keep_default_na=False
+    )["guid"]
     if df["sequence"].isna().any():
         raise ValueError(f"{path}: empty sequences found")
     df["sequence"] = df["sequence"].map(normalize_sequence)

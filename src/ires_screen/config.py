@@ -74,7 +74,7 @@ class StackConfig:
 
 @dataclass(frozen=True)
 class CalibrationConfig:
-    """Common-slope affine calibration (keeps S1, S2 and S4 intact, improves S3)."""
+    """Common slope preserves within-fold ranks. S3 can change."""
 
     enabled: bool = True
     slope_grid: tuple[float, ...] = (0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0)

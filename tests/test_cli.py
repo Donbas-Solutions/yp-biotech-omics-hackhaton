@@ -149,8 +149,11 @@ def test_evaluate_writes_metrics_json(workdir, capsys, monkeypatch):
     )
     assert rc == 0
     data = json.loads(report.read_text(encoding="utf-8"))
-    assert {"all_raw", "all_calibrated"} <= set(data["reports"])
-    assert data["seed"] == 7 and data["protocol"] == "nested_cluster_v1"
+    assert {"all_raw_leaflet_rhi", data["primary_report"]} <= set(data["reports"])
+    assert data["split_seed"] == 42 and len(data["split_sha256"]) == 64
+    assert data["aggregation"] == "pooled_oof"
+    assert data["thresholds"]["r_hi"]["hepa"] == 0.3858
+    assert data["seed"] == 7 and data["protocol"] == "nested_cluster_v2"
     assert len(data["folds"]) == 3
     assert sum(f["n_test"] for f in data["folds"]) == 200
     assert all(f["calibrator"]["slope"] > 0 for f in data["folds"])

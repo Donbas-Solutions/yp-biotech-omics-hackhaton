@@ -17,14 +17,14 @@ from ires_screen.calibration import CommonSlopeCalibrator
 from ires_screen.config import Config
 from ires_screen.cv import Fold, make_folds
 from ires_screen.data import log2_targets, make_submission, normalize_sequence
+from ires_screen.evaluation import PRIMARY_REPORT, EvaluationSplit, evaluation_split, score_oof
 from ires_screen.models.stack import TwoLevelRegressor
-from ires_screen.scoring import ScoreReport, constant_baseline_rmse, score
+from ires_screen.scoring import ScoreReport
 from ires_screen.utils import get_logger, git_commit, package_versions, seed_everything
 
 log = get_logger(__name__)
 
 MODEL_FORMAT_VERSION = 1
-PRIMARY_REPORT = "all_calibrated_leaflet_rhi"
 
 
 def _family(df: pd.DataFrame) -> np.ndarray | None:
@@ -35,7 +35,7 @@ def _family(df: pd.DataFrame) -> np.ndarray | None:
 class CVResult:
     """Out-of-fold predictions (log2) and the scores derived from them."""
 
-    folds: list[Fold]
+    split: EvaluationSplit
     oof_raw: np.ndarray
     oof_calibrated: np.ndarray
     fold_calibrators: list[CommonSlopeCalibrator]
@@ -46,11 +46,15 @@ class CVResult:
     git_commit: str | None
     input_sha256: str | None
 
+    @property
+    def folds(self) -> list[Fold]:
+        return self.split.folds
+
     def to_dict(self, config: Config) -> dict:
         note = (
             "Local nested cluster CV. Primary score pools held-out predictions with fixed "
-            "official thresholds. Fold scores use the same thresholds and are diagnostic. "
-            "Experimental reports use thresholds estimated from each evaluation set."
+            "official thresholds. Fold and experimental reports use the same thresholds and "
+            "are diagnostic."
         )
         if config.calibration.enabled:
             note += " Each calibrator was fitted inside its outer training split only."
@@ -58,7 +62,7 @@ class CVResult:
             note += " Calibration disabled (identity)."
         totals = [report.total for report in self.fold_scores]
         return {
-            "protocol": "nested_cluster_v1",
+            **self.split.metadata(),
             "fold_summary": {
                 "mean": float(np.mean(totals)),
                 "sd_over_folds": float(np.std(totals, ddof=1)),
@@ -84,7 +88,6 @@ class CVResult:
             "git_commit": self.git_commit,
             "input_sha256": self.input_sha256,
             "seed": config.seed,
-            "n_splits": len(self.folds),
             "seconds": round(self.seconds, 1),
             "reports": {k: v.as_dict() for k, v in self.reports.items()},
             "note": note,
@@ -113,10 +116,9 @@ def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
     seed_everything(config.seed)
     t0 = time.perf_counter()
     Y = log2_targets(df)
-    groups = df["cluster"].to_numpy()
     family = _family(df)
-
-    folds = make_folds(Y, groups, config.cv.n_splits, config.seed, family)
+    split = evaluation_split(df, config.cv.n_splits)
+    folds = split.folds
     oof = np.full(Y.shape, np.nan)
     oof_cal = np.full_like(oof, np.nan)
     calibrators = []
@@ -127,7 +129,7 @@ def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
         oof[te] = pipeline._predict_raw(df["sequence"].iloc[te].tolist())
         oof_cal[te] = pipeline.calibrator_.transform(oof[te])
         calibrators.append(pipeline.calibrator_)
-        fold_scores.append(score(Y[te], oof_cal[te]))
+        fold_scores.append(score_oof(Y[te], oof_cal[te]))
         log.info(
             "fold %d/%d: train=%d test=%d (%.0fs)",
             i,
@@ -137,20 +139,16 @@ def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
             time.perf_counter() - t1,
         )
 
-    r_hi = constant_baseline_rmse(Y)
     reports = {
-        PRIMARY_REPORT: score(Y, oof_cal),
-        "all_raw": score(Y, oof, r_hi),
-        "all_calibrated": score(Y, oof_cal, r_hi),
+        PRIMARY_REPORT: score_oof(Y, oof_cal),
+        "all_raw_leaflet_rhi": score_oof(Y, oof),
     }
     if family is not None:
         pv = family == "Picornaviridae"
         if pv.sum() > 20:
-            reports["picornaviridae_calibrated"] = score(
-                Y[pv], oof_cal[pv], constant_baseline_rmse(Y[pv])
-            )
+            reports["picornaviridae_calibrated_leaflet_rhi"] = score_oof(Y[pv], oof_cal[pv])
     return CVResult(
-        folds,
+        split,
         oof,
         oof_cal,
         calibrators,

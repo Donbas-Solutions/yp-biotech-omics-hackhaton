@@ -7,6 +7,7 @@ import pytest
 from scipy.stats import spearmanr
 
 from ires_screen.data import log2_targets, validate_submission
+from ires_screen.evaluation import PRIMARY_REPORT
 from ires_screen.pipeline import IRESPipeline, cross_validate
 from ires_screen.scoring import score
 
@@ -17,11 +18,15 @@ def cv_result(synthetic_df, small_config):
 
 
 def test_cross_validation_learns_the_synthetic_structure(cv_result):
-    report = cv_result.reports["all_calibrated"]
+    report = cv_result.reports[PRIMARY_REPORT]
     assert report.s1 > 12  # the motif carriers are found (max 21)
     assert report.s4 > 5  # and background levels differ between cell types
     assert np.isfinite(cv_result.oof_raw).all()
-    assert set(cv_result.reports) >= {"all_raw", "all_calibrated", "picornaviridae_calibrated"}
+    assert set(cv_result.reports) >= {
+        "all_raw_leaflet_rhi",
+        PRIMARY_REPORT,
+        "picornaviridae_calibrated_leaflet_rhi",
+    }
 
 
 def test_calibration_preserves_ranking_within_each_fold(cv_result, synthetic_df):
@@ -35,17 +40,10 @@ def test_calibration_preserves_ranking_within_each_fold(cv_result, synthetic_df)
 
 
 def test_outer_labels_never_enter_calibration(synthetic_df, small_config, monkeypatch):
-    import ires_screen.pipeline as module
+    import ires_screen.evaluation as module
 
-    fixed = module.make_folds(
-        log2_targets(synthetic_df), synthetic_df.cluster, 3, small_config.seed, synthetic_df.family
-    )
-    original = module.make_folds
-
-    def fixed_outer(Y, *args):
-        return fixed if len(Y) == len(synthetic_df) else original(Y, *args)
-
-    monkeypatch.setattr(module, "make_folds", fixed_outer)
+    fixed = module.evaluation_split(synthetic_df, 3).folds
+    monkeypatch.setattr(module, "make_folds", lambda *args: fixed)
     tr, te = fixed[0]
     expected = IRESPipeline(small_config).fit(synthetic_df.iloc[tr])
     changed = synthetic_df.copy()

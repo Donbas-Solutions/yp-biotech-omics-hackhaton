@@ -28,12 +28,40 @@ sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────�
 
 ### Validation
 
-The current `nested_cluster_v1` protocol assigns each cluster to one of five folds. Each
+The current `nested_cluster_v2` protocol assigns each cluster to one of five folds. Each
 outer training partition repeats the complete fit. Inner predictions for calibration use
 only that partition. This makes evaluation more expensive than ordinary training.
 
 The primary score uses fixed thresholds on pooled held-out predictions. Fold scores and
 their sample standard deviation are diagnostics.
+
+### Common model comparison
+
+The primary result is the sum of S1–S4 out of 75 on all held-out predictions (`pooled_oof`).
+Each of 1,686 rows is predicted once while its entire cluster is held out. The 88 missing
+hepatocyte measurements only affect terms requiring those measurements. All new reports
+use the same fixed S3 thresholds in the [split summary](../reports/evaluation_split.json).
+
+`StratifiedGroupKFold` balances activity patterns and Picornaviridae membership.
+All three outputs share row assignments. The outer seed stays at 42 independently of the
+model's `--seed`. The five held-out sets contain 337, 337, 338, 337 and 337 rows.
+Final fitting can use all 1,686 records. The organizer test set remains separate.
+
+Compare `protocol`, `n_splits` (5), `split_sha256`, dataset version, `thresholds` and
+`aggregation` with the split summary. `input_sha256` covers the raw file including line
+endings. `split_sha256` identifies the `guid,fold` pairs. The first command below exports
+these pairs to a new local file. The second checks an external held-out predictions CSV
+with the header `guid,fold,log2_mtubes,log2_tcell,log2_hepa`. Folds start at 1.
+Use log₂ predictions here. Submission CSVs use ratios.
+
+```shell
+python scripts/check_cv.py --export-folds reports/local/folds.csv
+python scripts/check_cv.py --oof reports/local/oof.csv
+```
+
+The checker rejects missing, duplicate and misassigned rows. The external evaluator must
+separately establish that fitting and calibration excluded held-out labels. Never relabel
+old predictions from a different split.
 
 ### Descriptors and augmentation
 

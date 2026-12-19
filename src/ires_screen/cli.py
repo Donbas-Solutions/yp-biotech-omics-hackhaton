@@ -12,8 +12,9 @@ from pathlib import Path
 from ires_screen import __version__
 from ires_screen.config import Config, load_config
 from ires_screen.data import read_input, read_train, write_submission
+from ires_screen.evaluation import PRIMARY_REPORT
 from ires_screen.paths import default_model_path, train_path
-from ires_screen.pipeline import PRIMARY_REPORT, IRESPipeline, cross_validate
+from ires_screen.pipeline import IRESPipeline, cross_validate
 from ires_screen.utils import configure_logging, get_logger
 
 log = get_logger("ires_screen.cli")
@@ -164,6 +165,10 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
     result = cross_validate(df, cfg)
     payload = result.to_dict(cfg)
     print(payload["note"])
+    print(
+        f"Outer split: {payload['protocol']} seed={payload['split_seed']} "
+        f"sha256={payload['split_sha256']}"
+    )
     summary = payload["fold_summary"]
     print(f"Fold mean {summary['mean']:.2f}, SD {summary['sd_over_folds']:.2f}")
     for name, report in result.reports.items():

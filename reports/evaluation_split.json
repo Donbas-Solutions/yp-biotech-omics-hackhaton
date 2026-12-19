@@ -1,0 +1,48 @@
+{
+  "protocol": "nested_cluster_v2",
+  "n_splits": 5,
+  "split_seed": 42,
+  "split_sha256": "ce2aa3eb31a2e1c0058282611b8c8c80b2390a7dde15dcc5d47b188a0abacffb",
+  "aggregation": "pooled_oof",
+  "thresholds": {
+    "r_hi": {
+      "mtubes": 0.4911,
+      "tcell": 0.6976,
+      "hepa": 0.3858
+    },
+    "r_lo": 0.1247077379751794
+  },
+  "input_sha256": "1c05708b51c4821c9f56995bcb5c232025d71485f7d48ff28a1d97ba11998e7e",
+  "folds": [
+    {
+      "fold": 1,
+      "n_train": 1349,
+      "n_test": 337,
+      "held_out_clusters": 300
+    },
+    {
+      "fold": 2,
+      "n_train": 1349,
+      "n_test": 337,
+      "held_out_clusters": 300
+    },
+    {
+      "fold": 3,
+      "n_train": 1348,
+      "n_test": 338,
+      "held_out_clusters": 308
+    },
+    {
+      "fold": 4,
+      "n_train": 1349,
+      "n_test": 337,
+      "held_out_clusters": 309
+    },
+    {
+      "fold": 5,
+      "n_train": 1349,
+      "n_test": 337,
+      "held_out_clusters": 305
+    }
+  ]
+}
