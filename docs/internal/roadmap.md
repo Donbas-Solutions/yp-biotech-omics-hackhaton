@@ -1,59 +1,68 @@
-# Internal team plan
+# Team plan
 
-[Українська версія](roadmap.uk.md)
+[Українська](roadmap.uk.md) · [Documentation index](../README.md)
 
-Deadlines: **Sun 2026-12-20 11:00 repo freeze** (last commit timestamp counts), then about 45 minutes
-to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute (the nested cross-validation of the ensemble)
-runs on a rented cloud machine; everything else runs on a laptop.
+Deadlines: repository freeze on Sunday 2026-12-20 at 11:00 (the time of the last commit counts), then about 45
+minutes to run the model on the benchmark. The submission is due at 11:45. Heavy computation, such as the nested
+cross-validation of the ensemble and the bonus comparison, runs on a rented cloud machine. Everything else runs
+on a laptop.
 
 ## Done
 
-* [x] Scoring replica of the leaflet (S1-S4), verified on training data (kappa, activity definition).
-* [x] Cluster-grouped, activity-stratified CV that mirrors the benchmark split.
-* [x] Two-level model: spectrum-kernel ridge + pool model -> gradient boosting per cell type.
-* [x] Common-slope calibration (S3 improved only under local thresholds).
-* [x] CLI, `predict.py`, tests (synthetic + real-data checks), CI, pinned `environment.yml`
-      (also validated from scratch with micromamba: same tests, bit-identical CV).
-* [x] EDA: pool artifact, hepatocyte regime, RNA-seq narrative (`docs/eda_findings.md`).
-* [x] Pool classifier upgrade: neighbour votes + L2 regularisation + collapse guard
-      (pool top-1 73 % -> 79.5 %; CV 36.1 -> 37.2 after calibration with local S3 thresholds).
-* [x] Element descriptors and the actives-only head (nested CV 35.74 -> 36.29).
-* [x] Tree heads on composition, motif and ViennaRNA structure features, blended 50/50 with the
-      kernel/pool stack: nested CV **37.55** (`reports/cv_ensemble.json`).
-* [x] One package (`ires_screen`, tree heads in `ires_screen.trees`), one CLI with the ensemble as the
-      default model, every hyper-parameter in `configs/default.yaml`.
-* [x] Hepatocyte bonus: specialist compared with the main column (main column recommended).
+* [x] Replica of the leaflet scoring (S1 to S4), checked on the training data.
+* [x] Cross-validation grouped by cluster and stratified by activity, which mirrors the benchmark split.
+* [x] Two-level model: spectrum-kernel ridge and pool model, then gradient boosting per cell type.
+* [x] Calibration with a common slope. It improved S3 only under local thresholds.
+* [x] CLI, `predict.py`, tests, CI and a pinned `environment.yml`. The environment was also built from scratch
+      with micromamba: same tests, identical cross-validation.
+* [x] Data analysis: the pool artefact, the hepatocyte regime, the RNA-seq narrative.
+* [x] Pool classifier upgrade with neighbour votes, L2 regularisation and a collapse guard. Top-1 pool accuracy
+      rose from 73 % to 79.5 %.
+* [x] Element descriptors and the actives-only head: nested cross-validation 35.74 to 36.29.
+* [x] Tree heads on composition, motif and ViennaRNA structure features, blended 50/50 with the kernel/pool
+      stack: nested cross-validation 37.55 (`reports/cv_ensemble.json`).
+* [x] One package (`ires_screen`, tree heads in `ires_screen.trees`), one CLI with the ensemble as the default
+      model, every hyper-parameter in `configs/default.yaml`.
+* [x] Hepatocyte bonus: the specialist was compared with the main column, and the main column is recommended.
+* [x] Documentation set with Ukrainian twins and figures that are checked against the report.
 
-## Next (in order of expected score gain per hour)
+## Before the freeze
 
-1. **Pool classifier, remaining headroom about 3 points** (true pool means would give about +4.5 in
-   the prototype; the upgrade above recovered about one point).
-   Tested without gain: other k-mer sizes and vote powers, a length-aware kernel, sequence-end
-   motifs. Still open: ask the organizers what defines a pool (a rule would beat any classifier),
-   pass a pool-confidence feature (entropy / max probability) to the stacker, hierarchical
-   "sub-library -> length window" classification.
-2. **IRES-signal model for Picornaviridae** (S1 mtubes, S2, S3 are limited here).
-   * alignment features: identity to the nearest training actives / to PV IRES (MSA of homologs);
-   * secondary structure: ViennaRNA features are in the tree heads; domain-level features are open;
-   * RNA language-model embeddings (RiNALMo / RNA-FM / Nucleotide Transformer) on Colab, fed into
-     the same stacker as one more level-1 expert.
-3. **Cell-type descriptors** from the RNA-seq extension (ITAF expression: PTBP1, PCBP2, CSDE1,
-   HNRNPA1, SRSF3, ...) to share strength between cell types. Implemented as an optional tree head
-   (`use_shared`), switched off in the ensemble; the presentation needs the logic and sources either way.
-4. **Augmentation (optional).** Public viral homologs for the MSA / structure models; document every
-   source and how it enters training (organizers ask for this explicitly).
-5. **Bonus:** done; submit the main model's hepatocyte column ([bonus guide](../bonus.md)).
-6. **Packaging for the freeze:** re-run `make test cv`, check `python predict.py` on a template-shaped
-   input from a clean clone, copy the trained `models/ires_ensemble.joblib` next to the repository (the
-   first `predict.py` run otherwise trains it, about 10 minutes on a laptop), tag the commit.
+1. Push the last commit and check that CI on `main` is green.
+2. Copy `models/ires_ensemble.joblib` to the machine that runs the benchmark. Without it, the first
+   `predict.py` run trains the model, which takes about nine minutes on a laptop.
+3. On the benchmark: `scripts/check_submission.py --input-only`, then `predict.py`, then
+   `scripts/check_submission.py --reference`. See [usage](../usage.md).
+4. Submit `submission_Donbas_Solutions.csv` through the organizers' channel. The file is never committed. Its
+   `rel_hepa` column serves the [bonus](../bonus.md).
+5. Ask the organizers for the format of the five-minute presentation. The slides are in Ukrainian.
 
-## Questions for the organizers (mentor session)
+## Ideas, by expected score gain per hour
 
-1. What defines the discrete background levels (library pools, plates, sequencing batches)? Is the
-   benchmark drawn from the same pools, and is length a legitimate feature at inference time?
-2. Benchmark size: the leaflet says N = 430, the template has 271 empty rows, the briefing said
-   about 500. Which is right?
-3. Are the R_hi constants in the leaflet computed on benchmark actives only (they are smaller than
-   the training spread, so the choice of thresholds affects S3)?
-4. May we use public viral sequences (other isolates / homologs) as augmentation, and in which form
-   should the sources be cited?
+1. **Pool classifier.** About 3 points of headroom: giving the model the true pool means gave about +4.5 in a
+   prototype, and the upgrade above recovered about one point. Tested without gain: other k-mer sizes and vote
+   powers, a length-aware kernel, motifs at the sequence ends. Still open: ask the organizers what defines a
+   pool (a rule would beat any classifier), pass a pool-confidence feature (entropy or maximum probability) to
+   the stacker, classify hierarchically from sub-library to length window.
+2. **IRES-signal model for Picornaviridae.** S1 in myotubes, S2 and S3 are limited here.
+   * Alignment features: identity to the nearest training actives and to the PV IRES, from an alignment of
+     homologs.
+   * Secondary structure: ViennaRNA features are in the tree heads, domain-level features are open.
+   * Embeddings of RNA language models (RiNALMo, RNA-FM, Nucleotide Transformer) on a GPU machine, fed to the
+     stacker as one more level-1 expert.
+3. **Cell-type descriptors** from the RNA-seq extension (expression of PTBP1, PCBP2, CSDE1, HNRNPA1, SRSF3 and
+   others) to share strength between cell types. This exists as an optional tree head (`use_shared`) that is
+   switched off in the ensemble. The presentation needs its logic and sources either way.
+4. **Augmentation, optional.** Public viral homologs for alignment and structure models. Every source and the way
+   it enters training has to be documented, which the organizers ask for explicitly.
+
+## Questions for the organizers
+
+1. What defines the discrete background levels (library pools, plates, sequencing batches)? Is the benchmark drawn
+   from the same pools, and is length a legitimate feature at inference time?
+2. How large is the benchmark? The leaflet says N = 430, the template has 271 empty rows and the briefing said
+   about 500.
+3. Are the R_hi constants of the leaflet computed on the benchmark actives only? They are smaller than the spread
+   of the training table, so the choice of thresholds affects S3.
+4. May we use public viral sequences (other isolates and homologs) as augmentation, and in which form should the
+   sources be cited?
