@@ -1,0 +1,250 @@
+{
+  "seed": 42,
+  "n_splits": 5,
+  "seconds": 45.6,
+  "calibrator": {
+    "slope": 0.15,
+    "intercepts": [
+      0.9392132308113117,
+      1.0110343153923036,
+      0.5853776479325085
+    ]
+  },
+  "reports": {
+    "all_raw": {
+      "total": 35.3669382883846,
+      "S1": 13.613368005244249,
+      "S2": 5.999609960820061,
+      "S3": 0.0,
+      "S4": 15.753960322320289,
+      "cells": {
+        "mtubes": {
+          "prevalence": 0.12277580071174377,
+          "auprc": 0.5026531329221212,
+          "rho_active": 0.13790439544977323,
+          "rmse_active": 1.8979583845521388,
+          "n_active": 207,
+          "s1": 3.0313132351229712,
+          "s2": 0.8274263726986394,
+          "s3": 0.0
+        },
+        "tcell": {
+          "prevalence": 0.17793594306049823,
+          "auprc": 0.7787312210465068,
+          "rho_active": 0.37605573395259945,
+          "rmse_active": 1.256376697425788,
+          "n_active": 300,
+          "s1": 5.115862821638437,
+          "s2": 2.256334403715597,
+          "s3": 0.0
+        },
+        "hepa": {
+          "prevalence": 0.5600750938673341,
+          "auprc": 0.9036056624158266,
+          "rho_active": 0.4859748640676375,
+          "rmse_active": 0.5975551845363458,
+          "n_active": 895,
+          "s1": 5.466191948482841,
+          "s2": 2.915849184405825,
+          "s3": 0.0
+        }
+      },
+      "delta_rho": {
+        "mtubes-tcell": 0.5000593923129819,
+        "mtubes-hepa": 0.8424880222871256,
+        "tcell-hepa": 0.9080183457313621
+      }
+    },
+    "all_calibrated": {
+      "total": 36.05687450926,
+      "S1": 13.613368005244249,
+      "S2": 5.999609960820061,
+      "S3": 0.6899362208754019,
+      "S4": 15.753960322320289,
+      "cells": {
+        "mtubes": {
+          "prevalence": 0.12277580071174377,
+          "auprc": 0.5026531329221212,
+          "rho_active": 0.13790439544977323,
+          "rmse_active": 0.6681079759510021,
+          "n_active": 207,
+          "s1": 3.0313132351229712,
+          "s2": 0.8274263726986394,
+          "s3": 0.0
+        },
+        "tcell": {
+          "prevalence": 0.17793594306049823,
+          "auprc": 0.7787312210465068,
+          "rho_active": 0.37605573395259945,
+          "rmse_active": 0.731930944958335,
+          "n_active": 300,
+          "s1": 5.115862821638437,
+          "s2": 2.256334403715597,
+          "s3": 0.2782082453837099
+        },
+        "hepa": {
+          "prevalence": 0.5600750938673341,
+          "auprc": 0.9036056624158266,
+          "rho_active": 0.4859748640676375,
+          "rmse_active": 0.40900783975329696,
+          "n_active": 895,
+          "s1": 5.466191948482841,
+          "s2": 2.915849184405825,
+          "s3": 0.4117279754916919
+        }
+      },
+      "delta_rho": {
+        "mtubes-tcell": 0.5000593923129819,
+        "mtubes-hepa": 0.8424880222871256,
+        "tcell-hepa": 0.9080183457313621
+      }
+    },
+    "all_calibrated_leaflet_rhi": {
+      "total": 35.3669382883846,
+      "S1": 13.613368005244249,
+      "S2": 5.999609960820061,
+      "S3": 0.0,
+      "S4": 15.753960322320289,
+      "cells": {
+        "mtubes": {
+          "prevalence": 0.12277580071174377,
+          "auprc": 0.5026531329221212,
+          "rho_active": 0.13790439544977323,
+          "rmse_active": 0.6681079759510021,
+          "n_active": 207,
+          "s1": 3.0313132351229712,
+          "s2": 0.8274263726986394,
+          "s3": 0.0
+        },
+        "tcell": {
+          "prevalence": 0.17793594306049823,
+          "auprc": 0.7787312210465068,
+          "rho_active": 0.37605573395259945,
+          "rmse_active": 0.731930944958335,
+          "n_active": 300,
+          "s1": 5.115862821638437,
+          "s2": 2.256334403715597,
+          "s3": 0.0
+        },
+        "hepa": {
+          "prevalence": 0.5600750938673341,
+          "auprc": 0.9036056624158266,
+          "rho_active": 0.4859748640676375,
+          "rmse_active": 0.40900783975329696,
+          "n_active": 895,
+          "s1": 5.466191948482841,
+          "s2": 2.915849184405825,
+          "s3": 0.0
+        }
+      },
+      "delta_rho": {
+        "mtubes-tcell": 0.5000593923129819,
+        "mtubes-hepa": 0.8424880222871256,
+        "tcell-hepa": 0.9080183457313621
+      }
+    },
+    "picornaviridae_calibrated": {
+      "total": 32.010068730437204,
+      "S1": 10.854607280041304,
+      "S2": 5.9480928917864295,
+      "S3": 0.557594453921634,
+      "S4": 14.649774104687836,
+      "cells": {
+        "mtubes": {
+          "prevalence": 0.28895184135977336,
+          "auprc": 0.5048276289161414,
+          "rho_active": 0.14521488999300308,
+          "rmse_active": 0.6586027453922214,
+          "n_active": 204,
+          "s1": 2.125215422517073,
+          "s2": 0.8712893399580185,
+          "s3": 0.0
+        },
+        "tcell": {
+          "prevalence": 0.4206798866855524,
+          "auprc": 0.7811509040760257,
+          "rho_active": 0.3860127668852502,
+          "rmse_active": 0.7320954854514402,
+          "n_active": 297,
+          "s1": 4.355618014532321,
+          "s2": 2.3160766013115013,
+          "s3": 0.28823275022906797
+        },
+        "hepa": {
+          "prevalence": 0.4096774193548387,
+          "auprc": 0.7785256282338799,
+          "rho_active": 0.460121158419485,
+          "rmse_active": 0.5763719619005246,
+          "n_active": 254,
+          "s1": 4.37377384299191,
+          "s2": 2.7607269505169096,
+          "s3": 0.26936170369256596
+        }
+      },
+      "delta_rho": {
+        "mtubes-tcell": 0.34314234716134584,
+        "mtubes-hepa": 0.8522582004635807,
+        "tcell-hepa": 0.8974243244733358
+      }
+    }
+  },
+  "note": "S3 reference RMSE (R_hi) for keys without 'leaflet' is derived from the training actives; the benchmark R_hi from the leaflet is smaller, so S3 there is harder. The calibrator is fitted on the same OOF predictions it is scored on (4 parameters).",
+  "config": {
+    "seed": 42,
+    "data": {
+      "train_path": "data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv",
+      "template_path": "data/raw/KSEWinOmicsHackathon2026/Submission/submission_template.csv"
+    },
+    "cv": {
+      "n_splits": 5,
+      "inner_splits": 5
+    },
+    "kernel": {
+      "k": 6,
+      "power": 3.0,
+      "lam": 0.3
+    },
+    "pools": {
+      "eps": 0.12,
+      "min_samples": 4,
+      "inactive_threshold": -1.5,
+      "min_pool_size": 5,
+      "max_iter": 150,
+      "learning_rate": 0.1,
+      "max_leaf_nodes": 8,
+      "min_samples_leaf": 3
+    },
+    "stack": {
+      "max_iter": 400,
+      "learning_rate": 0.04,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 8,
+      "l2_regularization": 1.0
+    },
+    "calibration": {
+      "enabled": true,
+      "slope_grid": [
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+        0.8,
+        1.0
+      ]
+    }
+  },
+  "versions": {
+    "python": "3.13.9",
+    "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "joblib": "1.6.0"
+  }
+}
