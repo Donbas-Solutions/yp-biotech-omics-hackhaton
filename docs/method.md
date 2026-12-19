@@ -23,16 +23,17 @@ sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────�
 * [Kernel ridge regression](../src/ires_screen/models/kernel.py) estimates sequence similarity.
 * The [second level](../src/ires_screen/models/stack.py) combines basic features and first-level
   predictions using a separate `HistGradientBoostingRegressor` per cell type.
-* [Calibration](../src/ires_screen/calibration.py) preserves the rankings used by S1, S2 and S4.
-  The reported run used a common slope of 0.20 and separate intercepts.
+* [Calibration](../src/ires_screen/calibration.py) preserves S1, S2 and S4 ranks within a
+  single fold. Separate calibration maps can change pooled ranks across folds.
 
 ### Validation
 
-`StratifiedGroupKFold` keeps each cluster in a single fold and stratifies by activity pattern
-and Picornaviridae membership. Random row splits could place similar records from one cluster
-in both training and validation. We refitted both model levels in each of five outer splits.
-The second level trained on predictions for groups held out from the first level.
-We pooled the five held-out sets of predictions, fitted the calibrator and computed S1–S4.
+The current `nested_cluster_v1` protocol assigns each cluster to one of five folds. Each
+outer training partition repeats the complete fit. Inner predictions for calibration use
+only that partition. This makes evaluation more expensive than ordinary training.
+
+The primary score uses fixed thresholds on pooled held-out predictions. Fold scores and
+their sample standard deviation are diagnostics.
 
 ### Descriptors and augmentation
 
@@ -40,7 +41,7 @@ The model uses sequence descriptors and estimated background offsets, with a sep
 for each cell type. The RNA-seq matrices inform interpretation only. Training uses the organizer
 table without augmentation. Additional Warm-up records do not enter the model.
 
-## Results (cluster-grouped 5-fold CV on the training table)
+## Earlier results before nested calibration
 
 **36.33/75** in local cross-validation with the official thresholds. The hidden benchmark score is unknown.
 The [CV report](../reports/cv_metrics.json) identifies this result as `all_calibrated_leaflet_rhi`.
@@ -75,7 +76,7 @@ After [setup](../README.md), run this from the repository root.
 A separate output path preserves the original report.
 
 ```shell
-python -m ires_screen -v evaluate --report data/raw/local_cv.json
+python -m ires_screen -v evaluate --report reports/local/cv_metrics.json
 ```
 
 ## Limitations and failure modes

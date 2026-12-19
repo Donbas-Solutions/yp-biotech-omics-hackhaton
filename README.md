@@ -35,11 +35,11 @@ Pass `--retrain` after changing the training data or settings. Keep data, models
 
 ## Local validation
 
-**36.33/75** in five-fold cluster-grouped cross-validation with official thresholds.
-The hidden score is unknown. Calibration reused the evaluation labels, and S3 scored **0/15**.
-Background differences between assay pools may limit transfer to new data.
+The current version holds out complete clusters from both fitting and calibration in five folds.
+**36.33/75** is the earlier score with pooled calibration. The splits differed. A full score for the
+new validation protocol and the hidden benchmark score are pending.
 
-[CV report](reports/cv_metrics.json) · [Exploratory analysis](docs/eda_findings.md) · [CSV checks (Ukrainian)](docs/SUBMISSION.md) · [Team checklist (Ukrainian)](docs/MANUAL.md) · [Slides (Ukrainian, open locally)](docs/presentation.uk.html)
+[Historical CV report](reports/cv_metrics.json) · [Exploratory analysis](docs/eda_findings.md) · [CSV checks (Ukrainian)](docs/SUBMISSION.md) · [Team checklist (Ukrainian)](docs/MANUAL.md) · [Slides (Ukrainian, open locally)](docs/presentation.uk.html)
 
 The model uses only the organizer table. The separate Warm-up report lacks IRESite records.
 Organizer acceptance of this omission is pending. The [MIT licence](LICENSE) covers code only.
