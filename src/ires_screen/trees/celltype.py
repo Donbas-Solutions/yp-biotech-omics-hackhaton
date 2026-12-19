@@ -1,10 +1,10 @@
 """Cell-type descriptors from the bulk RNA-seq extension dataset.
 
 IRES activity is reported *relative to the poliovirus (PV) IRES*, so it depends on the cell's
-IRES trans-acting factors (ITAFs) for both the query element and the PV reference. We summarise each
-cell type by the (library-size normalised, log2) expression of a curated ITAF / initiation-factor
-panel. With only three cell types these descriptors are a (low-rank) cell embedding, **not** a
-quantitative regressor: they cannot be extrapolated to an unseen cell type.
+IRES trans-acting factors (ITAFs) for both the query element and the PV reference. Each cell type is
+summarised by the (library-size normalised, log2) expression of a curated ITAF / initiation-factor
+panel. With three cell types the descriptors form a low-rank cell embedding rather than a
+quantitative regressor, and cannot be extrapolated to an unseen cell type.
 """
 
 from __future__ import annotations

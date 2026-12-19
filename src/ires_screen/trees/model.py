@@ -2,20 +2,25 @@
 
 Architecture (per cell type c in {mtubes, tcell, hepa}):
 
-1. Features: composition + motif + positional + ViennaRNA structure descriptors (``features.py``).
-2. Base heads (tree ensembles, several seeds each):
-     * ``full``  - HistGradientBoosting and RandomForest regression of the complete log2 range
-                   (keeps the sub-baseline structure that drives cell-type *discrimination*),
-     * ``clip``  - the same regressors on log2 clipped at ``clip_low`` (spends capacity on the
-                   region around/above the PV reference: better active-ranking and magnitude),
-     * ``shared``- optional multi-task model over (sequence, cell type) rows; the cell type is
-                   described by its ITAF expression profile from the RNA-seq extension dataset.
+1. Features: composition, motif, positional and ViennaRNA structure descriptors (``features.py``).
+2. Base heads, tree ensembles with several seeds each:
+
+   ``full``
+       gradient boosting and random forest on the complete log2 range, which keeps the
+       sub-baseline structure that separates cell types.
+   ``clip``
+       the same regressors on log2 clipped at ``clip_low``, which spends capacity on the region
+       around and above the PV reference.
+   ``shared``
+       optional multi-task model over (sequence, cell type) rows, with the cell type described by
+       its ITAF expression profile from the RNA-seq extension dataset.
+
 3. Blend: heads are z-scored with out-of-fold statistics and averaged with fixed weights.
-4. Output calibration: ``log2 r_hat = kappa_c + beta * sd_c * (u_c - centre_c)``. S1/S2/S4 only
-   depend on the ordering of ``r_hat`` (and a common scale for pairwise differences), so ``beta`` is
-   free and is chosen to maximise the magnitude score (block 3). ``centre_c`` is the mean blended
-   score of the training actives, so that predictions for actives are centred on the training-active
-   mean ``kappa_c`` (the constant baseline of the leaflet) and then shrunk towards it.
+4. Output calibration: ``log2 r_hat = kappa_c + beta * sd_c * (u_c - centre_c)``. S1, S2 and S4
+   depend only on the ordering of ``r_hat`` and on a common scale for pairwise differences, so
+   ``beta`` is free and is chosen to maximise the magnitude score (S3). ``centre_c`` is the mean
+   blended score of the training actives, so predictions for actives are centred on their mean
+   ``kappa_c`` (the constant baseline of the leaflet) and then shrunk towards it.
 
 All hyper-parameters live in ``ires_screen.config.TreesConfig``.
 """
@@ -78,7 +83,6 @@ def strata(y: np.ndarray) -> np.ndarray:
     return pd.factorize(pd.MultiIndex.from_arrays(list(state.T)))[0]
 
 
-# ----------------------------------------------------------------------------- base heads
 @dataclass
 class HeadSet:
     """Fitted base learners for one training set."""
@@ -134,7 +138,6 @@ def predict_heads(hs: HeadSet, X: np.ndarray, desc: np.ndarray | None) -> dict:
     return out
 
 
-# ----------------------------------------------------------------------------- blending
 def blend(raw: dict, stats: dict, weights: dict, groups=HEAD_GROUP) -> np.ndarray:
     """z-score each head with OOF statistics, average inside a group, then across groups."""
     n = next(iter(raw.values())).shape[0]
@@ -158,9 +161,8 @@ def head_stats(oof_raw: dict) -> dict:
 def active_centre(u_oof: np.ndarray, y: np.ndarray) -> np.ndarray:
     """Mean blended score of the *true actives* (out-of-fold): the pivot of the shrinkage.
 
-    Block 3 is scored on true actives only, whose blended score is well above average, so the
-    shrunken prediction must be centred on them (``mean(yhat | active) = kappa``), otherwise it is
-    biased.
+    S3 is scored on true actives only, whose blended score is well above average, so the shrunken
+    prediction is centred on them (``mean(yhat | active) = kappa``), otherwise it would be biased.
     """
     return np.array([np.nanmean(u_oof[y[:, j] > 0, j]) for j in range(y.shape[1])])
 
@@ -200,7 +202,6 @@ def choose_beta(u_oof: np.ndarray, y: np.ndarray, kappa, sd, centre, grid=None) 
     return float(best)
 
 
-# ----------------------------------------------------------------------------- the model
 class IRESModel:
     """Fit / predict wrapper. ``fit`` takes the MPRA training frame, ``predict`` raw sequences."""
 

@@ -1,16 +1,16 @@
-"""Ensemble of two models: kernel/pool stack + tree heads on structure features.
+"""Ensemble of the kernel/pool stack and the tree heads.
 
-Why: on the common nested-cluster split the two models score ~35.9-36.4 / 75 each but make
-different errors (kernel/pool: assay-background levels -> cell-type differences; trees on
-composition, motif and structure features: active ranking). A 50/50 blend of their z-scored
-out-of-fold scores beats the better model in every outer fold. See docs/ensemble.md.
+The two models make different errors: the kernel/pool stack captures assay-background levels and
+so cell-type differences, while the tree heads on composition, motif and structure features rank
+the active sequences better. The ensemble averages their z-scored out-of-fold scores and
+calibrates the blend once. See docs/ensemble.md for the evidence.
 
-    ires-screen train                       # fits and saves models/ires_ensemble.joblib
+    ires-screen train
     ires-screen predict --input benchmark.csv --output submission_Team.csv
-    ires-screen evaluate                    # nested cluster CV of the ensemble
+    ires-screen evaluate
 
 ``python -m ires_screen.ensemble {train,predict}`` is an alias of the first two commands.
-Needs ViennaRNA (declared in pyproject.toml and environment.yml).
+ViennaRNA is required for the structure features.
 """
 
 from __future__ import annotations

@@ -68,7 +68,7 @@ def test_healthy_fit_raises_no_warning(synthetic_df):
     assert model.train_accuracy_ > 0.9
 
 
-def test_collapsed_fit_is_reported_loudly_but_still_usable(synthetic_df):
+def test_collapsed_fit_warns_but_stays_usable(synthetic_df):
     seqs, X, Y, groups = _prepare(synthetic_df)
     cfg = PoolConfig(max_iter=20, min_train_accuracy=1.01)  # unreachable: forces the retry path
     with pytest.warns(UserWarning, match="pool classifier fit looks collapsed"):

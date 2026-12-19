@@ -99,7 +99,7 @@ def test_load_rejects_foreign_objects(tmp_path):
         IRESPipeline.load(path)
 
 
-def test_predictions_are_robust_to_odd_sequences(synthetic_df, small_config):
+def test_predictions_handle_odd_sequences(synthetic_df, small_config):
     model = IRESPipeline(small_config).fit(synthetic_df.iloc[:150])
     odd = ["ACGU" * 100, "acgt" * 100, "N" * 400, "ACGT"]
     out = model.predict_log2(odd)

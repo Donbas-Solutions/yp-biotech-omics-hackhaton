@@ -1,10 +1,10 @@
 """Common-slope affine calibration of log2 predictions.
 
-Why this exists: S1 (AUPRC), S2 (Spearman on actives) and S4 (Spearman of cell-type differences)
-are invariant to a *common* positive rescaling ``y -> a_c + s * y`` (per-cell intercepts, one shared
-slope), whereas S3 (log2-RMSE on true actives) is not. A regressor trained on the strongly bimodal
-data over-spreads its predictions; shrinking them towards the actives' mean with a shared slope
-can affect S3. Rank invariance holds within one fitted map, not across separate folds.
+S1 (AUPRC), S2 (Spearman on actives) and S4 (Spearman of cell-type differences) are invariant to
+a common positive rescaling ``y -> a_c + s * y`` with per-cell intercepts and one shared slope.
+S3 (log2 RMSE on true actives) is not. A regressor trained on strongly bimodal data spreads its
+predictions too widely, and shrinking them towards the mean of the actives with a shared slope can
+change S3. The invariance holds within one fitted map, not across maps fitted on separate folds.
 """
 
 from __future__ import annotations

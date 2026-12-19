@@ -1,12 +1,16 @@
 """Sequence and RNA-structure features.
 
-Feature groups (all computed from the RNA sequence only, so they apply to any metagenomic contig):
+Feature groups, all computed from the sequence alone:
 
-* ``comp``    - length, GC, nucleotide / dinucleotide summary statistics
-* ``motif``   - IRES-relevant sequence elements (pyrimidine tracts, AUG context, GNRA loops, ...)
-* ``struct``  - ViennaRNA MFE + partition-function features, base-pair-probability profile,
-                helix / loop statistics parsed from the MFE structure
-* k-mer spectra (``kmer_matrix``) - normalised k-mer frequencies, used by linear / kNN models
+``comp``
+    length, GC content, nucleotide and dinucleotide summary statistics.
+``motif``
+    IRES-related elements: pyrimidine tracts, AUG context, GNRA loops and others.
+``struct``
+    ViennaRNA minimum free energy and partition function features, the base-pair probability
+    profile, and helix and loop statistics from the minimum free energy structure.
+``kmer_matrix``
+    normalised k-mer frequencies.
 """
 
 from __future__ import annotations
@@ -34,7 +38,6 @@ def clean_seq(seq: str) -> str:
     return "".join(ch if ch in _VALID else "N" for ch in s)
 
 
-# ----------------------------------------------------------------------------- k-mers
 @cache
 def kmer_names(k: int) -> tuple[str, ...]:
     return tuple("".join(p) for p in product("ACGT", repeat=k))
@@ -72,7 +75,6 @@ def kmer_matrix(seqs, k: int) -> np.ndarray:
     return np.vstack([kmer_freq(s, k) for s in seqs])
 
 
-# ----------------------------------------------------------------------------- composition
 def comp_features(seq: str) -> dict:
     n = max(len(seq), 1)
     c = {b: seq.count(b) / n for b in "ACGT"}
@@ -94,20 +96,19 @@ def comp_features(seq: str) -> dict:
     p = kmer_freq(seq, 3)
     p = p[p > 0]
     f["entropy_3mer"] = float(-(p * np.log2(p)).sum()) if len(p) else 0.0
-    # GC in thirds (5'->3') - IRES often have GC-rich structured 5' domain
+    # GC in thirds (5'->3'): IRES often have a GC-rich, structured 5' domain
     for i in range(3):
         part = seq[i * n // 3 : (i + 1) * n // 3] or "A"
         f[f"gc_third{i + 1}"] = (part.count("G") + part.count("C")) / len(part)
     return f
 
 
-# ----------------------------------------------------------------------------- motifs
 _RE_YRUN = re.compile(r"[CT]{6,}")
 _RE_GNRA = re.compile(r"G[ACGT][AG]A")
 _RE_KOZAK = re.compile(r"[AG][ACGT]{2}ATGG")
 _RE_POLYA = re.compile(r"A{8,}")
 _RE_UUUCC = re.compile(r"TTT[CT]C")  # PTB/PCBP-type pyrimidine tract element
-_RE_CCC = re.compile(r"C{3,}")  # poly(C) - PCBP2 (C-rich) binding
+_RE_CCC = re.compile(r"C{3,}")  # poly(C), PCBP2 binding
 _RE_GGGG = re.compile(r"G{4,}")  # G-quadruplex-prone
 
 
@@ -130,7 +131,7 @@ def motif_features(seq: str) -> dict:
         "polyc_per_kb": len(_RE_CCC.findall(seq)) / n * 1000,
         "polyg_per_kb": len(_RE_GGGG.findall(seq)) / n * 1000,
     }
-    # longest open reading frame (ATG..stop) - IRES are followed by / contain coding sequence
+    # longest open reading frame (ATG..stop)
     best = 0
     for st in atg:
         for j in range(st, len(seq) - 2, 3):
@@ -144,7 +145,6 @@ def motif_features(seq: str) -> dict:
     return f
 
 
-# ----------------------------------------------------------------------------- structure
 def _parse_structure(pt: list[int], n: int) -> dict:
     """Helix / loop statistics from a ViennaRNA pair table (1-based, pt[0]=n)."""
     pairs = [(i, pt[i]) for i in range(1, n + 1) if pt[i] > i]
@@ -293,7 +293,6 @@ _STRUCT_NAMES = (
 )
 
 
-# --------------------------------------------------------------------- positional / end-region
 def region_features(seq: str) -> dict:
     """Composition of the 5'/3' ends and positional profiles.
 
@@ -330,7 +329,6 @@ def region_features(seq: str) -> dict:
     return f
 
 
-# ----------------------------------------------------------------------------- orchestration
 def _one(seq: str) -> dict:
     s = clean_seq(seq)
     f = comp_features(s)

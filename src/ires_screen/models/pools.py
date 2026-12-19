@@ -1,18 +1,18 @@
 """Assay-pool structure.
 
-EDA finding (docs/eda_findings.md): sequences that are inactive in myotubes *and* T cells do not
-scatter around a common floor. Their log2 activity sits on ~18 discrete levels (within-level SD
-about 0.05-0.07 log2 for mtubes/tcell), shared by all three cell types. These levels are assay
-batches ("pools"), not biology, but they carry most of the variance outside the Picornaviridae
-actives, so we model them explicitly: discover pools from the background signature, classify
-sequences into pools, and use the expected pool offsets as features.
+Sequences that are inactive in myotubes and T cells do not scatter around a common floor
+(docs/eda_findings.md). Their log2 activity sits on about 18 discrete levels, with a within-level
+SD of 0.05 to 0.07 log2 in myotubes and T cells, and the levels are shared by all three cell types.
+They look like assay batches ("pools") rather than biology, and they carry most of the variance
+outside the Picornaviridae actives. The model discovers the pools from the background signature,
+classifies sequences into pools and uses the expected pool offsets as features.
 
-Pool identity is not a pure function of length. Some pools are narrow length windows, others are
-sub-libraries spread over all lengths. Besides length/composition the classifier therefore sees
-*neighbour votes*: the pool labels of the most similar training sequences (6-mer cosine
-similarity, sharpened by a power so close relatives dominate) and how similar the best neighbours
-are. While training, the neighbours of a row exclude its own identity cluster, which mimics
-inference on clusters the model has never seen.
+Pool identity is not a function of length alone: some pools are narrow length windows and others
+are sub-libraries spread over all lengths. Besides length and composition, the classifier sees
+neighbour votes, the pool labels of the most similar training sequences (6-mer cosine similarity
+sharpened by a power so that close relatives dominate), and how similar the best neighbours are.
+During training the neighbours of a row exclude its own identity cluster, which mimics inference
+on clusters the model has not seen.
 """
 
 from __future__ import annotations
@@ -101,7 +101,6 @@ class PoolModel:
         self.cfg = cfg
         self.seed = seed
 
-    # -- features --------------------------------------------------------------------------
     def _features(
         self, seqs: Sequence[str], X: np.ndarray, groups: Sequence[int] | None = None
     ) -> np.ndarray:
@@ -112,9 +111,9 @@ class PoolModel:
     def _fit_classifier(self, F: np.ndarray, y: np.ndarray) -> HistGradientBoostingClassifier:
         """Fit with a guard against the rare collapse of multiclass boosting.
 
-        A healthy fit reaches ~100 % training accuracy; a collapsed one predicts one class for
-        everything (~20-25 %). In that case the fit is retried with 10x the L2 penalty and half
-        the learning rate; a persistent failure is reported loudly instead of passing silently.
+        A healthy fit reaches about 100 % training accuracy, while a collapsed one predicts a
+        single class for everything (20 to 25 %). In that case the fit is retried with ten times
+        the L2 penalty and half the learning rate, and a persistent failure raises a warning.
         """
         cfg = self.cfg
         l2, lr = cfg.l2_regularization, cfg.learning_rate
@@ -139,7 +138,6 @@ class PoolModel:
             l2, lr = max(l2, 0.1) * 10.0, lr / 2.0
         return clf
 
-    # -- API -------------------------------------------------------------------------------
     def fit(
         self, seqs: Sequence[str], X: np.ndarray, Y: np.ndarray, groups: Sequence[int]
     ) -> PoolModel:

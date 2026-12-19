@@ -14,7 +14,7 @@ class SpectrumKRR:
     """Kernel ridge regression with ``K(a, b) = cos(kmer_counts(a), kmer_counts(b)) ** power``.
 
     The elementwise power of a positive semi-definite kernel is positive semi-definite, so
-    ``K + lam * I`` is always safely invertible. Outputs are fitted independently so that each can
+    ``K + lam * I`` is always invertible. Outputs are fitted independently so that each can
     have its own missing rows (NaN), e.g. the 88 training rows without a hepatocyte measurement.
     """
 

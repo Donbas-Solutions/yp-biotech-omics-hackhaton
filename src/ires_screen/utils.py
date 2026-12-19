@@ -14,17 +14,10 @@ import numpy as np
 
 
 def seed_everything(seed: int) -> None:
-    """Seed every RNG we may touch. Estimators additionally receive ``random_state`` explicitly."""
+    """Seed the global RNGs; estimators also receive ``random_state`` explicitly."""
     random.seed(seed)
     np.random.seed(seed)  # noqa: NPY002  (legacy global seed for third-party code paths)
     os.environ["PYTHONHASHSEED"] = str(seed)
-    try:  # torch is optional (language-model experiments on Colab)
-        import torch
-
-        torch.manual_seed(seed)
-        torch.cuda.manual_seed_all(seed)
-    except ImportError:
-        pass
 
 
 def configure_logging(verbosity: int = 0) -> None:
