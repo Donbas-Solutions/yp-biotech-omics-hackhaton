@@ -1,0 +1,39 @@
+# --- Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Organizer data and anything derived from it. NOT redistributable without the
+# --- organizers' permission (see data/README.md), so nothing under data/ is tracked.
+data/raw/*
+!data/raw/.gitkeep
+data/processed/
+*.tsv
+
+# --- Trained models embed training sequences (kernel model) -> same restriction as the data.
+models/*
+!models/.gitkeep
+*.joblib
+*.pkl
+
+# --- Generated reports: metrics JSON and figures are tracked, bulky/derived tables are not.
+reports/*.csv
+reports/*.npz
+reports/oof_*
+
+# --- Submissions are produced at the event, named submission_<Team>.csv
+submission_*.csv
+
+# --- Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp

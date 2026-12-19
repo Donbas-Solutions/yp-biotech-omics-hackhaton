@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ires-screen"
+version = "0.1.0"
+description = "In-silico screening of IRES activity (relative to PV IRES) in myotubes, CD8+ T cells and hepatocytes. KSE Winter Omics Hackathon 2026, YP Biotech track."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "TEAM (fill in)" }]
+keywords = ["IRES", "circRNA", "MPRA", "RNA", "machine-learning", "hackathon"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+# Abstract (lower-bound) requirements live here. Exact pins live in environment.yml.
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scipy>=1.13",
+    "scikit-learn>=1.5",
+    "joblib>=1.4",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+plots = ["matplotlib>=3.9"]
+structure = ["ViennaRNA>=2.7"]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.8", "pre-commit>=3.8"]
+
+[project.scripts]
+ires-screen = "ires_screen.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ires_screen"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "C4", "RUF", "NPY"]
+# X / Y / K are the conventional names for design matrices and kernels.
+ignore = ["N802", "N803", "N806", "RUF005"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["ires_screen"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["data: needs the organizer dataset (skipped when it is not available)"]
+filterwarnings = ["ignore::UserWarning:sklearn.model_selection"]
+
+[tool.coverage.run]
+source = ["ires_screen"]
+branch = true
