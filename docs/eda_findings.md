@@ -51,7 +51,7 @@ Why it matters for the score:
   15), and `PoolModel` retries with stronger regularisation and warns if a fit ever looks collapsed.
 * Prototype oracle: giving the two-level model the *true* pool means raises the cross-validated score
   from about 35.8 to 40.3 (S4 15.8 -> 19.3). That is the ceiling of "better pool classification";
-  the upgraded classifier recovered about one point of it in the repo CV (36.1 -> 37.2 calibrated).
+  the upgraded classifier recovered about one point of it in the repo CV (36.1 -> 37.2 after calibration with local S3 thresholds).
 
 Honest reading: a good part of the score is not IRES biology. Reports therefore include a
 Picornaviridae-only block (`all_*` vs `picornaviridae_calibrated` in `reports/cv_metrics.json`).

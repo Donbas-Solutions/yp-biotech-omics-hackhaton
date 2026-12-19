@@ -1,48 +1,15 @@
 """Read-only CSV format check. Requires Python 3.9+."""
 
 import argparse
-import csv
-import math
+import sys
 from pathlib import Path
 
-HEADER = ["guid", "sequence", "rel_mtubes", "rel_tcell", "rel_hepa"]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from ires_screen.csv_contract import read_rows
 
 
 def check(path, reference=False):
-    records = {}
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        reader = csv.reader(stream, strict=True)
-        header = next(reader, None)
-        if header != HEADER and not (reference and header == HEADER[:2]):
-            raise ValueError(
-                f"{path}: очікується заголовок {','.join(HEADER)}"
-                + (" або guid,sequence" if reference else "")
-            )
-        for row in reader:
-            location = f"{path}, рядок {reader.line_num}"
-            if len(row) != len(header):
-                raise ValueError(f"{location}: очікується {len(header)} полів")
-            guid, sequence = row[:2]
-            if not guid.strip() or not sequence.strip():
-                raise ValueError(f"{location}: порожній guid або sequence")
-            if guid != guid.strip() or sequence != sequence.strip():
-                raise ValueError(f"{location}: зайві пробіли на краях guid або sequence")
-            if guid in records:
-                raise ValueError(f"{location}: повторний guid")
-            records[guid] = sequence
-            if reference:
-                continue
-            for index, field in enumerate(HEADER[2:], start=2):
-                value = row[index]
-                try:
-                    number = float(value)
-                except ValueError:
-                    raise ValueError(f"{location}: {field} має містити число") from None
-                if "_" in value or not math.isfinite(number) or number <= 0:
-                    raise ValueError(f"{location}: {field} має бути скінченним числом > 0")
-    if not records:
-        raise ValueError(f"{path}: немає записів")
-    return records
+    return {row[0]: row[1] for row in read_rows(path, reference=reference)}
 
 
 def main():
@@ -67,7 +34,7 @@ def main():
             changed = sum(actual[key] != expected[key] for key in actual.keys() & expected.keys())
             if missing or extra or changed:
                 raise ValueError(f"Пропущено {missing}, зайвих {extra}, змінено sequence {changed}")
-    except (OSError, csv.Error, ValueError) as error:
+    except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
     print(f"Формат CSV перевірено. Записів — {len(actual)}.")
     print("Склад звірено з вхідним CSV." if args.reference else "Склад записів не звірено.")

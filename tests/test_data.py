@@ -39,6 +39,37 @@ def test_read_input_requires_columns(tmp_path):
         read_input(path)
 
 
+@pytest.mark.parametrize(
+    "row", ["", "   ,text", "id ,text", "id, text", "id,text,extra", "id", '"oops']
+)
+def test_read_input_rejects_invalid_layout_or_keys(tmp_path, row):
+    path = tmp_path / "input.csv"
+    path.write_text("guid,sequence\n" + row, encoding="utf-8")
+    with pytest.raises(ValueError):
+        read_input(path)
+
+
+def test_read_input_preserves_literal_keys(tmp_path):
+    path = tmp_path / "input.csv"
+    path.write_text(
+        'guid,sequence,rel_mtubes,rel_tcell,rel_hepa\n0001,NA,,,\nNA,"one,two",,,\n',
+        encoding="utf-8-sig",
+    )
+    frame = read_input(path)
+    assert frame.guid.tolist() == ["0001", "NA"]
+    assert frame.sequence.tolist() == ["NA", "one,two"]
+
+
+def test_empty_train_value_is_not_converted_to_text(tmp_path):
+    path = tmp_path / "input.tsv"
+    path.write_text(
+        "guid\tsequence\tcluster\tlog2_mtubes\tlog2_tcell\tlog2_hepa\na\t\t1\t0\t0\t0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="empty sequences"):
+        read_train(path)
+
+
 def test_read_train_requires_columns(tmp_path):
     path = tmp_path / "train.tsv"
     path.write_text("guid\tsequence\na\tACGT\n", encoding="utf-8")
@@ -82,6 +113,27 @@ def test_write_submission_roundtrip(tmp_path):
     back = pd.read_csv(path)
     assert list(back.columns) == list(out.columns)
     assert back[["rel_mtubes", "rel_tcell", "rel_hepa"]].to_numpy() == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("failure", ["partial", "corrupt", "wrong_keys"])
+def test_bad_export_preserves_previous_file_and_cleans_up(tmp_path, monkeypatch, failure):
+    dest = tmp_path / "output.csv"
+    dest.write_bytes(b"previous")
+    frame = make_submission(["001"], ["text"], np.zeros((1, 3)))
+
+    def broken_export(stream, **kwargs):
+        if failure == "wrong_keys":
+            stream.write(",".join(frame.columns) + "\nother,text,1,1,1\n")
+            return
+        stream.write("partial")
+        if failure == "partial":
+            raise OSError("interrupted")
+
+    monkeypatch.setattr(frame, "to_csv", broken_export)
+    with pytest.raises((OSError, ValueError)):
+        write_submission(frame, dest)
+    assert dest.read_bytes() == b"previous"
+    assert list(tmp_path.iterdir()) == [dest]
 
 
 @pytest.mark.data

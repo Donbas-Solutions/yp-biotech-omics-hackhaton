@@ -24,6 +24,7 @@ from ires_screen.utils import get_logger, git_commit, package_versions, seed_eve
 log = get_logger(__name__)
 
 MODEL_FORMAT_VERSION = 1
+PRIMARY_REPORT = "all_calibrated_leaflet_rhi"
 
 
 def _family(df: pd.DataFrame) -> np.ndarray | None:
@@ -40,9 +41,26 @@ class CVResult:
     calibrator: CommonSlopeCalibrator
     reports: dict[str, ScoreReport]
     seconds: float
+    started_at: str
+    git_commit: str | None
+    input_sha256: str | None
 
     def to_dict(self, config: Config) -> dict:
+        note = (
+            "Local cross-validation. The primary report uses the official S3 thresholds. "
+            "Experimental reports use thresholds estimated from each evaluation set."
+        )
+        if config.calibration.enabled:
+            note += (
+                " The calibrator was fitted and evaluated on the same pooled out-of-fold "
+                "predictions and labels. Its S3 estimate may be optimistic."
+            )
         return {
+            "primary_report": PRIMARY_REPORT,
+            "experimental_reports": [name for name in self.reports if name != PRIMARY_REPORT],
+            "started_at": self.started_at,
+            "git_commit": self.git_commit,
+            "input_sha256": self.input_sha256,
             "seed": config.seed,
             "n_splits": len(self.folds),
             "seconds": round(self.seconds, 1),
@@ -51,12 +69,7 @@ class CVResult:
                 "intercepts": list(self.calibrator.intercepts),
             },
             "reports": {k: v.as_dict() for k, v in self.reports.items()},
-            "note": (
-                "S3 reference RMSE (R_hi) for keys without 'leaflet' is derived from the training "
-                "actives; the benchmark R_hi from the leaflet is smaller, so S3 there is harder. "
-                "The calibrator is fitted on the same OOF predictions it is scored on "
-                "(4 parameters)."
-            ),
+            "note": note,
             "config": config.to_dict(),
             "versions": package_versions(),
         }
@@ -64,6 +77,8 @@ class CVResult:
 
 def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
     """Cluster-grouped K-fold of the whole two-level model; scores raw and calibrated OOF."""
+    started_at = datetime.now(UTC).isoformat(timespec="seconds")
+    commit = git_commit()
     seed_everything(config.seed)
     t0 = time.perf_counter()
     seqs = df["sequence"].tolist()
@@ -94,9 +109,9 @@ def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
 
     r_hi = constant_baseline_rmse(Y)
     reports = {
+        PRIMARY_REPORT: score(Y, oof_cal),
         "all_raw": score(Y, oof, r_hi),
         "all_calibrated": score(Y, oof_cal, r_hi),
-        "all_calibrated_leaflet_rhi": score(Y, oof_cal),
     }
     if family is not None:
         pv = family == "Picornaviridae"
@@ -104,7 +119,17 @@ def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
             reports["picornaviridae_calibrated"] = score(
                 Y[pv], oof_cal[pv], constant_baseline_rmse(Y[pv])
             )
-    return CVResult(folds, oof, oof_cal, calibrator, reports, time.perf_counter() - t0)
+    return CVResult(
+        folds,
+        oof,
+        oof_cal,
+        calibrator,
+        reports,
+        time.perf_counter() - t0,
+        started_at=started_at,
+        git_commit=commit,
+        input_sha256=df.attrs.get("input_sha256"),
+    )
 
 
 class IRESPipeline:

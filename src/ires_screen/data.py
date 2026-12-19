@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
+from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
 
 from ires_screen.constants import LOG2_CLIP, LOG2_COLS, REL_COLS, SUBMISSION_COLS
+from ires_screen.csv_contract import INPUT_COLS, read_rows
 
 TRAIN_REQUIRED: tuple[str, ...] = ("guid", "sequence", "cluster", *LOG2_COLS)
-INPUT_REQUIRED: tuple[str, ...] = ("guid", "sequence")
 
 
 def normalize_sequence(seq: object) -> str:
@@ -27,8 +30,12 @@ def _require(df: pd.DataFrame, columns: Sequence[str], where: str) -> None:
 
 def read_train(path: str | Path) -> pd.DataFrame:
     """Read the organizer-provided MPRA training table (TSV)."""
-    df = pd.read_csv(path, sep="\t")
+    raw = Path(path).read_bytes()
+    df = pd.read_csv(BytesIO(raw), sep="\t")
+    df.attrs["input_sha256"] = hashlib.sha256(raw).hexdigest()
     _require(df, TRAIN_REQUIRED, str(path))
+    if df["sequence"].isna().any():
+        raise ValueError(f"{path}: empty sequences found")
     df["sequence"] = df["sequence"].map(normalize_sequence)
     if (df["sequence"] == "").any():
         raise ValueError(f"{path}: empty sequences found")
@@ -37,21 +44,9 @@ def read_train(path: str | Path) -> pd.DataFrame:
 
 def read_input(path: str | Path) -> pd.DataFrame:
     """Read a submission-formatted CSV *without* predictions (``guid`` and ``sequence`` filled)."""
-    p = Path(path)
-    sep = "\t" if p.suffix.lower() in {".tsv", ".txt"} else ","
-    df = pd.read_csv(p, sep=sep, dtype={"guid": str, "sequence": str})
-    _require(df, INPUT_REQUIRED, str(p))
-    empty = (
-        df["guid"].isna() | df["sequence"].isna() | (df["sequence"].astype(str).str.strip() == "")
-    )
-    if empty.any():
-        raise ValueError(
-            f"{p}: {int(empty.sum())} of {len(df)} rows have an empty guid or sequence. "
-            "Is this the empty organizer template? Fill guid and sequence first."
-        )
-    if df["guid"].duplicated().any():
-        raise ValueError(f"{p}: duplicated guid values")
-    return df.reset_index(drop=True)
+    rows = list(read_rows(Path(path), reference=True))
+    columns = INPUT_COLS if len(rows[0]) == len(INPUT_COLS) else SUBMISSION_COLS
+    return pd.DataFrame.from_records(rows, columns=columns)
 
 
 def log2_targets(df: pd.DataFrame) -> np.ndarray:
@@ -68,8 +63,12 @@ def validate_submission(df: pd.DataFrame) -> None:
         raise ValueError("submission contains NaN/inf predictions")
     if (values <= 0).any():
         raise ValueError("submission predictions must be strictly positive ratios")
-    if df["guid"].isna().any() or df["guid"].duplicated().any():
-        raise ValueError("submission guid must be unique and non-empty")
+    if df.empty or df["guid"].duplicated().any():
+        raise ValueError("submission must contain records with unique guids")
+    for key in INPUT_COLS:
+        for value in df[key]:
+            if not isinstance(value, str) or not value or value != value.strip():
+                raise ValueError(f"invalid submission {key}")
 
 
 def make_submission(
@@ -89,5 +88,13 @@ def write_submission(df: pd.DataFrame, path: str | Path) -> Path:
     validate_submission(df)
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(out, index=False, float_format="%.8g")
+    with TemporaryDirectory(dir=out.parent) as staging:
+        temporary = Path(staging) / "submission.csv"
+        with temporary.open("w", encoding="utf-8", newline="") as stream:
+            df.to_csv(stream, index=False, float_format="%.8g")
+        expected = df.loc[:, list(INPUT_COLS)].itertuples(index=False, name=None)
+        for row, keys in zip(read_rows(temporary, reference=False), expected, strict=True):
+            if tuple(row[:2]) != keys:
+                raise ValueError("submission keys changed during export")
+        temporary.replace(out)
     return out

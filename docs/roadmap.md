@@ -16,7 +16,7 @@ to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute ru
       (also validated from scratch with micromamba: same tests, bit-identical CV).
 * [x] EDA: pool artifact, hepatocyte regime, RNA-seq narrative (`docs/eda_findings.md`).
 * [x] Pool classifier upgrade: neighbour votes + L2 regularisation + collapse guard
-      (pool top-1 73 % -> 79.5 %; CV 36.1 -> 37.2 calibrated).
+      (pool top-1 73 % -> 79.5 %; CV 36.1 -> 37.2 after calibration with local S3 thresholds).
 
 ## Next (in order of expected score gain per hour)
 

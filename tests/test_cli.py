@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
+from datetime import datetime
 
 import pandas as pd
 import pytest
@@ -25,7 +28,8 @@ def workdir(tmp_path, synthetic_df):
     return tmp_path
 
 
-def test_train_then_predict_writes_a_valid_submission(workdir, capsys):
+def test_train_then_predict_writes_a_valid_submission(workdir, capsys, caplog):
+    caplog.set_level(logging.INFO, logger="ires_screen.cli")
     common = ["--config", str(workdir / "small.yaml"), "--train", str(workdir / "train.tsv")]
     model = workdir / "model.joblib"
     assert main(["train", *common, "--model", str(model)]) == 0
@@ -49,6 +53,59 @@ def test_train_then_predict_writes_a_valid_submission(workdir, capsys):
     assert list(sub.columns) == ["guid", "sequence", "rel_mtubes", "rel_tcell", "rel_hepa"]
     assert len(sub) == 40 and (sub.iloc[:, 2:] > 0).all().all()
     assert "wrote 40 predictions" in capsys.readouterr().out
+    assert "format=1, seed=7, commit=" in caplog.text
+    assert "Ignoring" not in caplog.text
+    original = out.read_bytes()
+    other = workdir / "other.yaml"
+    other.write_text("seed: 42\n", encoding="utf-8")
+    main(
+        [
+            "predict",
+            "--model",
+            str(model),
+            "--input",
+            str(workdir / "input.csv"),
+            "--output",
+            str(out),
+            "--config",
+            str(other),
+            "--seed",
+            "43",
+            "--train",
+            str(workdir / "missing.tsv"),
+        ]
+    )
+    for option in ("--seed=43", "saved seed=7", "--config=", "--train=", "--retrain"):
+        assert option in caplog.text
+    assert out.read_bytes() == original
+
+
+@pytest.mark.parametrize("alias", ["same", "hardlink"])
+def test_predict_protects_original_input(tmp_path, alias):
+    source = tmp_path / "benchmark.csv"
+    source.write_bytes(b"guid,sequence\na,text\n")
+    dest = source
+    if alias == "hardlink":
+        dest = tmp_path / "alias.csv"
+        dest.hardlink_to(source)
+    with pytest.raises(SystemExit, match="overwrite --input"):
+        main(["predict", "--input", str(source), "--output", str(dest)])
+    assert source.read_bytes() == b"guid,sequence\na,text\n"
+
+
+def test_bad_csv_fails_before_model_load_or_training(tmp_path):
+    source = tmp_path / "input.csv"
+    source.write_text("guid,sequence\nid,text,extra\n", encoding="utf-8")
+    model = tmp_path / "cached.joblib"
+    out = tmp_path / "out.csv"
+    args = ["predict", "--input", str(source), "--output", str(out), "--model", str(model)]
+    with pytest.raises(SystemExit, match="expected 2 fields"):
+        main(args)
+    assert not model.exists()
+    model.write_bytes(b"invalid")
+    with pytest.raises(SystemExit, match="expected 2 fields"):
+        main(args)
+    assert not out.exists()
 
 
 def test_predict_trains_on_demand_when_no_model_exists(workdir):
@@ -72,7 +129,8 @@ def test_predict_trains_on_demand_when_no_model_exists(workdir):
     assert rc == 0 and out.exists() and model.exists()
 
 
-def test_evaluate_writes_metrics_json(workdir):
+def test_evaluate_writes_metrics_json(workdir, capsys, monkeypatch):
+    monkeypatch.setattr("ires_screen.pipeline.git_commit", lambda: "abc1234")
     report = workdir / "cv.json"
     rc = main(
         [
@@ -89,6 +147,14 @@ def test_evaluate_writes_metrics_json(workdir):
     data = json.loads(report.read_text(encoding="utf-8"))
     assert {"all_raw", "all_calibrated"} <= set(data["reports"])
     assert data["seed"] == 7 and data["calibrator"]["slope"] > 0
+    assert data["git_commit"] == "abc1234"
+    assert datetime.fromisoformat(data["started_at"]).tzinfo is not None
+    assert data["input_sha256"] == hashlib.sha256((workdir / "train.tsv").read_bytes()).hexdigest()
+    assert data["primary_report"] == "all_calibrated_leaflet_rhi"
+    assert set(data["experimental_reports"]) == data["reports"].keys() - {data["primary_report"]}
+    assert "same pooled" in data["note"]
+    output = capsys.readouterr().out
+    assert output.index("Primary CV") < output.index("Experimental CV")
 
 
 def test_missing_training_table_is_a_clear_error(workdir):

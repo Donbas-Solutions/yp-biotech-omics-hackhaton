@@ -1,4 +1,13 @@
 {
+  "primary_report": "all_calibrated_leaflet_rhi",
+  "experimental_reports": [
+    "all_raw",
+    "all_calibrated",
+    "picornaviridae_calibrated"
+  ],
+  "started_at": null,
+  "git_commit": null,
+  "input_sha256": null,
   "seed": 42,
   "n_splits": 5,
   "seconds": 77.0,
@@ -11,6 +20,50 @@
     ]
   },
   "reports": {
+    "all_calibrated_leaflet_rhi": {
+      "total": 36.330154276891236,
+      "S1": 13.853338784525809,
+      "S2": 6.169776684723207,
+      "S3": 0.0,
+      "S4": 16.307038807642225,
+      "cells": {
+        "mtubes": {
+          "prevalence": 0.12277580071174377,
+          "auprc": 0.5220224108329072,
+          "rho_active": 0.1507844378781483,
+          "rmse_active": 0.6762183678632833,
+          "n_active": 207,
+          "s1": 3.1858745724475805,
+          "s2": 0.9047066272688897,
+          "s3": 0.0
+        },
+        "tcell": {
+          "prevalence": 0.17793594306049823,
+          "auprc": 0.7859688558496487,
+          "rho_active": 0.3724036933743708,
+          "rmse_active": 0.726233331078407,
+          "n_active": 300,
+          "s1": 5.177492378598523,
+          "s2": 2.2344221602462246,
+          "s3": 0.0
+        },
+        "hepa": {
+          "prevalence": 0.5600750938673341,
+          "auprc": 0.9051001429408397,
+          "rho_active": 0.5051079828680153,
+          "rmse_active": 0.4013272526599884,
+          "n_active": 895,
+          "s1": 5.489971833479705,
+          "s2": 3.030647897208092,
+          "s3": 0.0
+        }
+      },
+      "delta_rho": {
+        "mtubes-tcell": 0.5613649288023462,
+        "mtubes-hepa": 0.85276126649699,
+        "tcell-hepa": 0.9154507772209814
+      }
+    },
     "all_raw": {
       "total": 36.330154276891236,
       "S1": 13.853338784525809,
@@ -99,50 +152,6 @@
         "tcell-hepa": 0.9154507772209814
       }
     },
-    "all_calibrated_leaflet_rhi": {
-      "total": 36.330154276891236,
-      "S1": 13.853338784525809,
-      "S2": 6.169776684723207,
-      "S3": 0.0,
-      "S4": 16.307038807642225,
-      "cells": {
-        "mtubes": {
-          "prevalence": 0.12277580071174377,
-          "auprc": 0.5220224108329072,
-          "rho_active": 0.1507844378781483,
-          "rmse_active": 0.6762183678632833,
-          "n_active": 207,
-          "s1": 3.1858745724475805,
-          "s2": 0.9047066272688897,
-          "s3": 0.0
-        },
-        "tcell": {
-          "prevalence": 0.17793594306049823,
-          "auprc": 0.7859688558496487,
-          "rho_active": 0.3724036933743708,
-          "rmse_active": 0.726233331078407,
-          "n_active": 300,
-          "s1": 5.177492378598523,
-          "s2": 2.2344221602462246,
-          "s3": 0.0
-        },
-        "hepa": {
-          "prevalence": 0.5600750938673341,
-          "auprc": 0.9051001429408397,
-          "rho_active": 0.5051079828680153,
-          "rmse_active": 0.4013272526599884,
-          "n_active": 895,
-          "s1": 5.489971833479705,
-          "s2": 3.030647897208092,
-          "s3": 0.0
-        }
-      },
-      "delta_rho": {
-        "mtubes-tcell": 0.5613649288023462,
-        "mtubes-hepa": 0.85276126649699,
-        "tcell-hepa": 0.9154507772209814
-      }
-    },
     "picornaviridae_calibrated": {
       "total": 32.997826813865544,
       "S1": 11.17595534345428,
@@ -188,7 +197,7 @@
       }
     }
   },
-  "note": "S3 reference RMSE (R_hi) for keys without 'leaflet' is derived from the training actives; the benchmark R_hi from the leaflet is smaller, so S3 there is harder. The calibrator is fitted on the same OOF predictions it is scored on (4 parameters).",
+  "note": "Local cross-validation. The primary report uses the official S3 thresholds. Experimental reports use thresholds estimated from each evaluation set. The calibrator was fitted and evaluated on the same pooled out-of-fold predictions and labels. Its S3 estimate may be optimistic. The original run did not record its start time, commit or input checksum.",
   "config": {
     "seed": 42,
     "data": {

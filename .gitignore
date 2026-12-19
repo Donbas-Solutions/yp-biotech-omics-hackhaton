@@ -11,20 +11,41 @@ dist/
 htmlcov/
 .ipynb_checkpoints/
 
-# --- Organizer data and anything derived from it. NOT redistributable without the
-# --- organizers' permission (see data/README.md), so nothing under data/ is tracked.
-data/raw/*
-!data/raw/.gitkeep
-data/processed/
+# --- Local data. Keep the guides and the empty raw directory.
+/data/*
+!/data/README.md
+!/data/README.uk.md
+!/data/raw/
+/data/raw/*
+!/data/raw/.gitkeep
 *.tsv
 *.csv
-!warmup/composition.csv
-!warmup/feature_stats.csv
+!/warmup/composition.csv
+!/warmup/feature_stats.csv
+*.xlsx
+*.xls
+*.parquet
+*.feather
+*.jsonl
+*.ndjson
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.tmp
 *.fa
 *.fasta
 *.fna
 *.fastq
+*.fq
 *.gz
+*.zip
+*.tar
+*.bz2
+*.xz
+*.zst
+*.7z
+*.rar
 data_rfam/
 data_iresite/
 /Extension datasets/
@@ -33,13 +54,19 @@ data_iresite/
 /repo/
 
 # --- Trained models embed training sequences (kernel model) -> same restriction as the data.
-models/*
-!models/.gitkeep
+/models/*
+!/models/.gitkeep
 *.joblib
 *.pkl
+*.pickle
+*.bin
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.ckpt
 
 # --- Generated reports: metrics JSON and figures are tracked, bulky/derived tables are not.
-reports/*.npz
 reports/oof_*
 
 # --- Editors / OS

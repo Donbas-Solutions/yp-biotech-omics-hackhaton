@@ -22,6 +22,7 @@ Run commands at the repository root. In PowerShell without Make, set `$env:IRES_
 # 1. environment (pinned)
 conda env create -f environment.yml
 conda activate ires-screen
+python -m pre_commit install
 # Alternative with uv in Bash — make setup && source .venv/bin/activate
 
 # 2. data: organizer files are not redistributable and are not in this repo (see data/README.md)
@@ -42,17 +43,30 @@ python scripts/check_submission.py submission_Donbas_Solutions.csv --reference b
 versions, which `environment.yml` pins. Training with calibration takes about 1.5 minutes on a laptop
 (8 CPUs, no GPU); predicting a few hundred sequences takes seconds.
 
+When a saved model exists, `predict.py` reports its settings. Use `--retrain` to apply new training options.
+
 ## Results (cluster-grouped 5-fold CV on the training table)
 
-Official leaflet formulas, 75 automatic points. S3 here uses the RMSE of the constant predictor on
-*training* actives as reference; the leaflet's benchmark constants are smaller, which makes S3
-harder on the benchmark (with leaflet constants our CV S3 is 0).
+**36.33/75** in local cross-validation with the official thresholds. The hidden benchmark score is unknown.
+The [CV report](reports/cv_metrics.json) identifies this result as `all_calibrated_leaflet_rhi`.
 
-| model / subset | total | S1 AUPRC | S2 rho (actives) | S3 RMSE (actives) | S4 cell-type differences |
-|---|---|---|---|---|---|
-| two-level model, raw | 36.3 | 13.9 / 21 | 6.2 / 18 | 0.0 / 15 | 16.3 / 21 |
-| + common-slope calibration | **37.2** | 13.9 | 6.2 | 0.9 | 16.3 |
-| calibrated, Picornaviridae only | 33.0 | 11.2 | 6.1 | 0.7 | 15.0 |
+| Primary CV | Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 |
+|---|---:|---:|---:|---:|---:|
+| Calibrated, all rows | **36.33** | 13.85 | 6.17 | 0.00 | 16.31 |
+
+The calibrator used the same pooled out-of-fold predictions and labels for fitting and scoring.
+This can make the estimated S3 benefit optimistic. With the official thresholds S3 is zero
+both before and after calibration.
+
+### Experimental comparisons
+
+These totals use an S3 reference computed separately on each evaluation set.
+
+| Model / subset | Total | S3 / 15 |
+|---|---:|---:|
+| Raw, all rows | 36.33 | 0.00 |
+| Calibrated, all rows | 37.19 | 0.86 |
+| Calibrated, Picornaviridae only | 33.00 | 0.71 |
 
 Reference points from early prototypes (scripts not part of this repo): constant predictor 0;
 ridge on k-mers about 22; spectrum-kernel ridge 23.5; gradient boosting on `[length, GC, #ATG]`
@@ -150,6 +164,9 @@ tests/                      pytest (synthetic data; real-data checks skip when d
 predict.py, train.py        thin entry points (also: `ires-screen {train,predict,evaluate}`)
 environment.yml             pinned conda environment;  pyproject.toml: package metadata and tooling
 ```
+
+Run `python scripts/check_repository.py --history` in a full clone before migration.
+The local hook checks paths in the Git index. CI also checks earlier paths reachable from HEAD.
 
 Development: `make lint`, `make test`, `make format`; pre-commit hooks (ruff, whitespace, a guard
 that blocks organizer data and model files from being committed); GitHub Actions CI runs lint and
