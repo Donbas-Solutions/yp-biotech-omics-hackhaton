@@ -87,14 +87,14 @@ def main():
     rng = random.Random(SEED)
     rows = []
 
-    # --- MPRA (YP Biotech) ---
+    # MPRA (YP Biotech)
     mpra = pd.read_csv(mpra_path, sep="\t")
     for r in mpra.itertuples():
         rows.append(dict(id=r.guid, source="MPRA", label=int(r.n_celltypes_active >= 1),
                          kind="measured", family=r.family if isinstance(r.family, str) else "",
                          sequence=clean(r.sequence), cluster=r.cluster))
 
-    # --- Rfam IRES families (positives) ---
+    # Rfam IRES families (positives)
     seen = {row["sequence"] for row in rows}
     for f in sorted((here / "data_rfam" / "fasta").glob("RF*.fa.gz")):
         fam = f.name.split(".")[0]
@@ -109,7 +109,7 @@ def main():
             rows.append(dict(id=f"{fam}|{name}", source="Rfam", label=1, kind="natural",
                              family=fam, sequence=s, cluster=-1))
 
-    # --- IRESite (optional; the site was unreachable when this was built) ---
+    # IRESite (optional; the site was unreachable when this was built)
     if iresite_path.exists():
         for name, s in read_fasta(iresite_path.read_text()):
             s = clean(s)
@@ -118,7 +118,7 @@ def main():
                 rows.append(dict(id=f"IRESite|{name}", source="IRESite", label=1,
                                  kind="natural", family="", sequence=s, cluster=-1))
 
-    # --- Negatives: one dinucleotide-shuffled, length-matched copy per Rfam/IRESite positive ---
+    # Negatives: one dinucleotide-shuffled, length-matched copy per Rfam/IRESite positive
     for row in [r for r in rows if r["source"] in ("Rfam", "IRESite")]:
         rows.append(dict(id="SHUF|" + row["id"], source="Shuffled", label=0, kind="shuffled",
                          family=row["family"], sequence=dinuc_shuffle(row["sequence"], rng),
@@ -131,7 +131,7 @@ def main():
     df[["gc", "mfe", "mfe_per_nt", "paired_frac"]] = pd.DataFrame(feats, index=df.index)
     df.to_csv(here / "warmup_dataset.tsv", sep="\t", index=False)
 
-    # --- composition table ---
+    # composition table
     def grp(r):
         if r.source == "MPRA":
             return "MPRA"
@@ -144,7 +144,7 @@ def main():
     comp_df = pd.DataFrame(comp, columns=["source", "pos", "neg", "total"])
     comp_df.to_csv(here / "composition.csv", index=False)
 
-    # --- plots ---
+    # plots
     df["cls"] = df.apply(lambda r: {("MPRA", 1): "MPRA active", ("MPRA", 0): "MPRA inactive",
                                     ("Rfam", 1): "Rfam IRES", ("IRESite", 1): "IRESite",
                                     ("Shuffled", 0): "Shuffled neg"}[(r.source, r.label)], axis=1)
@@ -166,7 +166,7 @@ def main():
     fig.tight_layout()
     fig.savefig(here / "distributions.png", dpi=150)
 
-    # --- stats ---
+    # stats
     stats = df.groupby("cls")[["length", "gc", "mfe_per_nt", "paired_frac"]].agg(["median", "mean"]).round(3)
     stats.columns = ["_".join(c) for c in stats.columns]
     stats.insert(0, "n", df.groupby("cls").size())
