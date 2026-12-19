@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +23,7 @@ from ires_screen.paths import train_path
 from ires_screen.scoring import bonus_score
 from ires_screen.trees.data import cached_features
 from ires_screen.trees.model import strata
+from ires_screen.utils import git_commit, package_versions
 
 
 def compare_fold(index, tr, te, hepa, main, features, positions):
@@ -48,6 +52,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--output", type=Path, help="Save aggregate metrics as JSON")
     args = ap.parse_args()
+    started_at = datetime.now(UTC).isoformat(timespec="seconds")
+    clock = time.perf_counter()
     path = train_path(args.train)
     if args.output and args.output.resolve() == path.resolve():
         ap.error("Refusing to overwrite training data")
@@ -77,6 +83,12 @@ def main():
         "clusters": hepa.cluster.nunique(),
         "pooled": {name: bonus_score(y, p) for name, p in pooled.items()},
         "folds": folds,
+        "started_at": started_at,
+        "seconds": round(time.perf_counter() - clock, 1),
+        "git_commit": git_commit(),
+        "input_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "config": load_config(None).to_dict(),
+        "versions": package_versions(),
     }
     summary = json.dumps(report, indent=2, allow_nan=False)
     if args.output:
