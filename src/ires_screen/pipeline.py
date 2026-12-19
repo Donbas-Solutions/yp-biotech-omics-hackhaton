@@ -18,13 +18,14 @@ from ires_screen.config import Config
 from ires_screen.cv import Fold, make_folds
 from ires_screen.data import log2_targets, make_submission, normalize_sequence
 from ires_screen.evaluation import PRIMARY_REPORT, EvaluationSplit, evaluation_split, score_oof
+from ires_screen.fusion import ActiveFusion
 from ires_screen.models.stack import TwoLevelRegressor
 from ires_screen.scoring import ScoreReport
 from ires_screen.utils import get_logger, git_commit, package_versions, seed_everything
 
 log = get_logger(__name__)
 
-MODEL_FORMAT_VERSION = 1
+MODEL_FORMAT_VERSION = 2
 
 
 def _family(df: pd.DataFrame) -> np.ndarray | None:
@@ -93,17 +94,21 @@ class CVResult:
         }
 
 
-def _calibration_oof(df: pd.DataFrame, config: Config) -> np.ndarray:
-    """Raw out-of-fold predictions on the current training partition only."""
+def _calibration_oof(df: pd.DataFrame, config: Config) -> tuple[np.ndarray, np.ndarray | None]:
+    """Out-of-fold (main, actives-only head) predictions on the current training partition only."""
     seqs = df["sequence"].tolist()
     Y = log2_targets(df)
     groups = df["cluster"].to_numpy()
     folds = make_folds(Y, groups, config.cv.n_splits, config.seed, _family(df))
     oof = np.full(Y.shape, np.nan)
+    oof_active = np.full(Y.shape, np.nan) if config.active.enabled else None
     for tr, te in folds:
         model = TwoLevelRegressor(config).fit([seqs[j] for j in tr], Y[tr], groups[tr])
-        oof[te] = model.predict_log2([seqs[j] for j in te])
-    return oof
+        base, active = model.predict_heads([seqs[j] for j in te])
+        oof[te] = base
+        if oof_active is not None:
+            oof_active[te] = active
+    return oof, oof_active
 
 
 def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
@@ -164,25 +169,46 @@ class IRESPipeline:
     def __init__(self, config: Config | None = None) -> None:
         self.config = config or Config()
 
-    def fit(self, df: pd.DataFrame, oof_raw: np.ndarray | None = None) -> IRESPipeline:
-        """Fit on a training table; ``oof_raw`` (from ``cross_validate``) is reused to calibrate."""
+    def fit(
+        self, df: pd.DataFrame, oof: tuple[np.ndarray, np.ndarray | None] | None = None
+    ) -> IRESPipeline:
+        """Fit on a training table.
+
+        Out-of-fold predictions of this table (computed here unless passed as ``oof``) choose the
+        blend weight of the actives-only head and fit the calibrator. Held-out labels of an outer
+        evaluation never reach either step.
+        """
         cfg = self.config
         seed_everything(cfg.seed)
         seqs = df["sequence"].tolist()
         Y = log2_targets(df)
         groups = df["cluster"].to_numpy()
 
+        self.fusion_ = ActiveFusion.identity()
         self.calibrator_ = CommonSlopeCalibrator.identity()
-        if cfg.calibration.enabled:
-            if oof_raw is None:
-                log.info("running cross-validation to fit the calibrator")
-                oof_raw = _calibration_oof(df, cfg)
-            self.calibrator_ = CommonSlopeCalibrator.fit(oof_raw, Y, cfg.calibration.slope_grid)
-            log.info(
-                "calibrator: slope=%.2f intercepts=%s",
-                self.calibrator_.slope,
-                np.round(self.calibrator_.intercepts, 3),
-            )
+        if cfg.calibration.enabled or cfg.active.enabled:
+            if oof is None:
+                log.info("running cross-validation to choose the blend and the calibrator")
+                oof = _calibration_oof(df, cfg)
+            oof_base, oof_active = oof
+            if oof_active is not None:
+                self.fusion_ = ActiveFusion.fit(
+                    oof_base,
+                    oof_active,
+                    Y,
+                    cfg.active.weight_grid,
+                    cfg.calibration.slope_grid,
+                    cfg.active.min_gain,
+                )
+                log.info("actives-only head weight: %.2f", self.fusion_.weight)
+            if cfg.calibration.enabled:
+                fused = self.fusion_.transform(oof_base, oof_active)
+                self.calibrator_ = CommonSlopeCalibrator.fit(fused, Y, cfg.calibration.slope_grid)
+                log.info(
+                    "calibrator: slope=%.2f intercepts=%s",
+                    self.calibrator_.slope,
+                    np.round(self.calibrator_.intercepts, 3),
+                )
 
         self.regressor_ = TwoLevelRegressor(cfg).fit(seqs, Y, groups)
         self.meta_ = {
@@ -195,11 +221,13 @@ class IRESPipeline:
             "git_commit": git_commit(),
             "versions": package_versions(),
             "config": cfg.to_dict(),
+            "active_head_weight": self.fusion_.weight,
         }
         return self
 
     def _predict_raw(self, seqs: list[str]) -> np.ndarray:
-        return self.regressor_.predict_log2([normalize_sequence(s) for s in seqs])
+        base, active = self.regressor_.predict_heads([normalize_sequence(s) for s in seqs])
+        return self.fusion_.transform(base, active)
 
     def predict_log2(self, seqs: list[str]) -> np.ndarray:
         """Calibrated log2 predictions, shape (n, 3) in the order mtubes, tcell, hepa."""

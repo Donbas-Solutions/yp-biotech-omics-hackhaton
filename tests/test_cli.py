@@ -57,7 +57,7 @@ def test_train_then_predict_writes_a_valid_submission(workdir, capsys, caplog):
     assert list(sub.columns) == ["guid", "sequence", "rel_mtubes", "rel_tcell", "rel_hepa"]
     assert len(sub) == 40 and (sub.iloc[:, 2:] > 0).all().all()
     assert "wrote 40 predictions" in capsys.readouterr().out
-    assert "format=1, seed=7, commit=" in caplog.text
+    assert "format=2, seed=7, commit=" in caplog.text
     assert "Ignoring" not in caplog.text
     original = out.read_bytes()
     other = workdir / "other.yaml"

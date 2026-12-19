@@ -28,6 +28,7 @@ pools:               # assay-pool discovery + classifier (level 1)
   use_neighbour_votes: true   # pool labels of the most similar training sequences as features
   vote_k: 6
   vote_power: 10.0
+  use_motif: true             # 63 sequence-element descriptors (AUG context, tracts, ITAF motifs)
 
 stack:               # level-2 gradient boosting, one model per cell type
   max_iter: 400
@@ -35,6 +36,15 @@ stack:               # level-2 gradient boosting, one model per cell type
   max_leaf_nodes: 15
   min_samples_leaf: 8
   l2_regularization: 1.0
+
+active:              # kernel expert trained on true actives only, blended with a small weight
+  enabled: true
+  k: 6
+  power: 3.0
+  lam: 1.0
+  weight_grid: [0.0, 0.05, 0.1, 0.15, 0.2, 0.3]   # chosen on out-of-fold predictions
+  min_gain: 0.1              # a non-zero weight must beat zero by this many points
+  min_actives: 10
 
 calibration:         # common slope preserves ranks within a fold. S3 can change.
   enabled: true

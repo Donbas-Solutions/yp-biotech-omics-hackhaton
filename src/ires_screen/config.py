@@ -59,6 +59,8 @@ class PoolConfig:
     use_neighbour_votes: bool = True
     vote_k: int = 6
     vote_power: float = 10.0
+    #: Add the 63 sequence-element descriptors (``features/motif.py``) to the classifier input.
+    use_motif: bool = True
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,26 @@ class StackConfig:
     max_leaf_nodes: int = 15
     min_samples_leaf: int = 8
     l2_regularization: float = 1.0
+
+
+@dataclass(frozen=True)
+class ActiveHeadConfig:
+    """Kernel expert trained on true actives only, blended in with a small weight.
+
+    One regressor over all rows is dominated by the spread of the inactive sequences, so it says
+    little about ordering *within* the actives (S2, S3). This head sees only actives. The blend
+    weight (in units of standardised predictions) is chosen on out-of-fold predictions.
+    """
+
+    enabled: bool = True
+    k: int = 6
+    power: float = 3.0
+    lam: float = 1.0
+    weight_grid: tuple[float, ...] = (0.0, 0.05, 0.1, 0.15, 0.2, 0.3)
+    #: A weight above zero must beat weight zero by this many points (out-of-fold, official score).
+    min_gain: float = 0.1
+    #: Cells with fewer actives than this fall back to a constant.
+    min_actives: int = 10
 
 
 @dataclass(frozen=True)
@@ -88,6 +110,7 @@ class Config:
     kernel: KernelConfig = field(default_factory=KernelConfig)
     pools: PoolConfig = field(default_factory=PoolConfig)
     stack: StackConfig = field(default_factory=StackConfig)
+    active: ActiveHeadConfig = field(default_factory=ActiveHeadConfig)
     calibration: CalibrationConfig = field(default_factory=CalibrationConfig)
 
     @classmethod
