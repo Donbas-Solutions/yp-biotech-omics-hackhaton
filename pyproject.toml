@@ -23,25 +23,25 @@ dependencies = [
     "scikit-learn>=1.5",
     "joblib>=1.4",
     "pyyaml>=6.0",
+    "ViennaRNA>=2.7",  # RNA folding features of the tree heads (the default model)
 ]
 
 [project.optional-dependencies]
 plots = ["matplotlib>=3.9"]
-structure = ["ViennaRNA>=2.7"]
 dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.8", "pre-commit>=3.8"]
 
 [project.scripts]
 ires-screen = "ires_screen.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ires_screen", "src/irespred"]
+packages = ["src/ires_screen"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py313"
 src = ["src", "tests", "scripts"]
 # Preserve the original source snapshot from the Warm-up stage.
-extend-exclude = ["warmup/archive/build_dataset.py", "src/irespred"]  # irespred: vendored tree-head package
+extend-exclude = ["warmup/archive/build_dataset.py"]
 force-exclude = true
 
 [tool.ruff.lint]

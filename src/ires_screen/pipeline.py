@@ -39,13 +39,14 @@ class CVResult:
     split: EvaluationSplit
     oof_raw: np.ndarray
     oof_calibrated: np.ndarray
-    fold_calibrators: list[CommonSlopeCalibrator]
+    fold_calibrators: list  # CommonSlopeCalibrator (base) or EnsembleCalibration (ensemble)
     fold_scores: list[ScoreReport]
     reports: dict[str, ScoreReport]
     seconds: float
     started_at: str
     git_commit: str | None
     input_sha256: str | None
+    model_type: str = "base"
 
     @property
     def folds(self) -> list[Fold]:
@@ -57,12 +58,15 @@ class CVResult:
             "official thresholds. Fold and experimental reports use the same thresholds and "
             "are diagnostic."
         )
-        if config.calibration.enabled:
+        if self.model_type == "ensemble":
+            note += " Each blend calibration was fitted inside its outer training split only."
+        elif config.calibration.enabled:
             note += " Each calibrator was fitted inside its outer training split only."
         else:
             note += " Calibration disabled (identity)."
         totals = [report.total for report in self.fold_scores]
         return {
+            "model_type": self.model_type,
             **self.split.metadata(),
             "fold_summary": {
                 "mean": float(np.mean(totals)),
@@ -94,7 +98,7 @@ class CVResult:
         }
 
 
-def _calibration_oof(df: pd.DataFrame, config: Config) -> tuple[np.ndarray, np.ndarray | None]:
+def calibration_oof(df: pd.DataFrame, config: Config) -> tuple[np.ndarray, np.ndarray | None]:
     """Out-of-fold (main, actives-only head) predictions on the current training partition only."""
     seqs = df["sequence"].tolist()
     Y = log2_targets(df)
@@ -128,7 +132,7 @@ def cross_validate(df: pd.DataFrame, config: Config) -> CVResult:
     for i, (tr, te) in enumerate(folds, start=1):
         t1 = time.perf_counter()
         pipeline = IRESPipeline(config).fit(df.iloc[tr])
-        oof[te] = pipeline._predict_raw(df["sequence"].iloc[te].tolist())
+        oof[te] = pipeline.predict_raw(df["sequence"].iloc[te].tolist())
         oof_cal[te] = pipeline.calibrator_.transform(oof[te])
         calibrators.append(pipeline.calibrator_)
         fold_scores.append(score_oof(Y[te], oof_cal[te]))
@@ -189,7 +193,7 @@ class IRESPipeline:
         if cfg.calibration.enabled or cfg.active.enabled:
             if oof is None:
                 log.info("running cross-validation to choose the blend and the calibrator")
-                oof = _calibration_oof(df, cfg)
+                oof = calibration_oof(df, cfg)
             oof_base, oof_active = oof
             if oof_active is not None:
                 self.fusion_ = ActiveFusion.fit(
@@ -225,13 +229,13 @@ class IRESPipeline:
         }
         return self
 
-    def _predict_raw(self, seqs: list[str]) -> np.ndarray:
+    def predict_raw(self, seqs: list[str]) -> np.ndarray:
         base, active = self.regressor_.predict_heads([normalize_sequence(s) for s in seqs])
         return self.fusion_.transform(base, active)
 
     def predict_log2(self, seqs: list[str]) -> np.ndarray:
         """Calibrated log2 predictions, shape (n, 3) in the order mtubes, tcell, hepa."""
-        return self.calibrator_.transform(self._predict_raw(seqs))
+        return self.calibrator_.transform(self.predict_raw(seqs))
 
     def predict_submission(self, df_in: pd.DataFrame) -> pd.DataFrame:
         """Submission-format table for an input with ``guid`` and ``sequence`` columns."""

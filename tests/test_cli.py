@@ -158,6 +158,8 @@ def test_evaluate_writes_metrics_json(workdir, capsys, monkeypatch):
     rc = main(
         [
             "evaluate",
+            "--model-type",
+            "base",
             "--config",
             str(workdir / "small.yaml"),
             "--train",
@@ -216,6 +218,8 @@ def test_seed_flag_overrides_config(workdir):
     main(
         [
             "evaluate",
+            "--model-type",
+            "base",
             "--config",
             str(workdir / "small.yaml"),
             "--train",
@@ -363,3 +367,29 @@ def test_wrong_model_type_for_a_saved_model_is_a_clear_error(workdir):
                 str(workdir / "out.csv"),
             ]
         )
+
+
+@needs_rna
+def test_evaluate_ensemble_writes_its_own_report(workdir, monkeypatch):
+    monkeypatch.setattr("ires_screen.pipeline.git_commit", lambda: "abc1234")
+    report = workdir / "cv_ensemble.json"
+    rc = main(
+        [
+            "evaluate",
+            "--config",
+            str(workdir / "small.yaml"),
+            "--train",
+            str(workdir / "train.tsv"),
+            "--cache",
+            str(workdir / "feature_cache"),
+            "--report",
+            str(report),
+        ]
+    )
+    assert rc == 0
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert data["model_type"] == "ensemble"
+    assert data["split_seed"] == 42 and data["protocol"] == "nested_cluster_v2"
+    assert len(data["folds"]) == 3
+    assert {"centre", "beta"} <= set(data["folds"][0]["calibrator"])
+    assert "blend_single_calibrator_leaflet_rhi" in data["reports"]

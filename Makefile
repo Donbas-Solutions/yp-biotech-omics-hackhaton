@@ -32,10 +32,10 @@ format: ## Auto-format and auto-fix
 test: ## Unit tests (synthetic data; real-data tests run when data/raw is present)
 	$(PY) -m pytest
 
-cv: ## Cluster-grouped cross-validation of the kernel/pool model -> reports/local/cv_metrics.json
-	$(PY) -m ires_screen -v evaluate --report reports/local/cv_metrics.json
-
 MODEL ?= ensemble
+
+cv: ## Nested cluster CV (MODEL=ensemble|base) -> reports/local/cv_<model>.json (ensemble: ~30 min)
+	$(PY) -m ires_screen -v evaluate --model-type $(MODEL)
 
 train: ## Fit on the full training table (MODEL=ensemble|base) -> models/ires_ensemble.joblib or ires_screen.joblib
 	$(PY) -m ires_screen -v train --model-type $(MODEL)

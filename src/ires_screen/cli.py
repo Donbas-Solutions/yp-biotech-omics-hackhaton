@@ -18,6 +18,7 @@ from ires_screen import __version__
 from ires_screen.config import Config, load_config
 from ires_screen.data import read_input, read_train, write_submission
 from ires_screen.ensemble import DEFAULT_CACHE, EnsemblePipeline
+from ires_screen.ensemble import cross_validate as ensemble_cross_validate
 from ires_screen.evaluation import PRIMARY_REPORT
 from ires_screen.paths import DEFAULT_MODEL_KIND, MODEL_KINDS, default_model_path, train_path
 from ires_screen.pipeline import IRESPipeline, cross_validate
@@ -86,10 +87,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     e = sub.add_parser(
         "evaluate",
-        help="cluster-grouped cross-validation of the kernel/pool stack with leaflet scoring",
+        help="cluster-grouped nested cross-validation with leaflet scoring (common outer split)",
     )
     _add_common(e)
-    e.add_argument("--report", type=Path, default=Path("reports/local/cv_metrics.json"))
+    _add_model_options(e)
+    e.add_argument(
+        "--report",
+        type=Path,
+        help="metrics JSON (default: reports/local/cv_<model-type>.json)",
+    )
     return parser
 
 
@@ -115,8 +121,8 @@ def _require_structure_features(kind: str) -> None:
     """Fail before any long computation if the ensemble cannot fold sequences."""
     if kind == "ensemble" and importlib.util.find_spec("RNA") is None:
         raise SystemExit(
-            "The ensemble needs ViennaRNA (installed by environment.yml; "
-            'or: pip install -e ".[structure]").\n'
+            "The ensemble needs ViennaRNA (installed by environment.yml and by "
+            "`pip install -e .`).\n"
             "Use --model-type base for the kernel/pool model alone."
         )
 
@@ -219,11 +225,16 @@ def _cmd_predict(args: argparse.Namespace) -> int:
 
 def _cmd_evaluate(args: argparse.Namespace) -> int:
     cfg = _config(args)
+    report_path = args.report or Path("reports/local") / f"cv_{args.model_type}.json"
     _protect_destination(
-        args.report, config=args.config, train=train_path(args.train, cfg.data.train_path)
+        report_path, config=args.config, train=train_path(args.train, cfg.data.train_path)
     )
     df = _load_train(args, cfg)
-    result = cross_validate(df, cfg)
+    _require_structure_features(args.model_type)
+    if args.model_type == "ensemble":
+        result = ensemble_cross_validate(df, cfg, args.cache)
+    else:
+        result = cross_validate(df, cfg)
     payload = result.to_dict(cfg)
     print(payload["note"])
     print(
@@ -235,9 +246,9 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
     for name, report in result.reports.items():
         label = "Primary CV (official thresholds)" if name == PRIMARY_REPORT else "Experimental CV"
         print(f"\n== {label} / {name} ==\n{report.format()}")
-    args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(f"\nmetrics written to {args.report}")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"\nmetrics written to {report_path}")
     return 0
 
 
