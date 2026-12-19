@@ -35,7 +35,7 @@ def test_read_input_rejects_duplicate_guids(tmp_path):
 def test_read_input_requires_columns(tmp_path):
     path = tmp_path / "in.csv"
     path.write_text("id,seq\na,ACGT\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="missing required columns"):
+    with pytest.raises(ValueError, match="header must contain the columns guid and sequence"):
         read_input(path)
 
 
@@ -144,3 +144,39 @@ def test_real_train_table_matches_the_documented_structure(real_train_path):
     assert df["log2_hepa"].isna().sum() == 88
     assert df["sequence"].str.fullmatch("[ACGT]+").all()
     assert df["sequence"].str.len().between(300, 1000).all()
+
+
+@pytest.mark.parametrize(
+    ("text", "suffix"),
+    [
+        ("guid,sequence\nid1,ACGT\nid2,GGCC\n", ".csv"),
+        ("sequence,guid\nACGT,id1\nGGCC,id2\n", ".csv"),
+        ("guid,sequence,note,rel_mtubes\nid1,ACGT,x,\nid2,GGCC,y,\n", ".csv"),
+        ("guid;sequence\nid1;ACGT\nid2;GGCC\n", ".csv"),
+        ("GUID , Sequence \r\nid1,ACGT\r\nid2,GGCC\r\n\r\n", ".csv"),
+        ("guid\tsequence\nid1\tACGT\nid2\tGGCC\n", ".tsv"),
+    ],
+)
+def test_read_input_finds_the_two_columns_by_name(tmp_path, text, suffix):
+    path = tmp_path / f"benchmark{suffix}"
+    path.write_text(text, encoding="utf-8-sig", newline="")
+    frame = read_input(path)
+    assert list(frame.columns) == ["guid", "sequence"]
+    assert frame.guid.tolist() == ["id1", "id2"]
+    assert frame.sequence.tolist() == ["ACGT", "GGCC"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "guid,seq\na,ACGT\n",  # no sequence column
+        "guid,sequence,sequence\na,ACGT,ACGT\n",  # ambiguous
+        "guid,sequence,x\na,ACGT\n",  # ragged row
+        "guid,sequence\na,ACGT\na,GGCC\n",  # duplicated key
+    ],
+)
+def test_read_input_still_rejects_unusable_files(tmp_path, text):
+    path = tmp_path / "benchmark.csv"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError):
+        read_input(path)

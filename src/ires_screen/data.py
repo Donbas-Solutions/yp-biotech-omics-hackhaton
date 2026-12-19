@@ -47,10 +47,10 @@ def read_train(path: str | Path) -> pd.DataFrame:
 
 
 def read_input(path: str | Path) -> pd.DataFrame:
-    """Read a submission-formatted CSV *without* predictions (``guid`` and ``sequence`` filled)."""
-    rows = list(read_rows(Path(path), reference=True))
-    columns = INPUT_COLS if len(rows[0]) == len(INPUT_COLS) else SUBMISSION_COLS
-    return pd.DataFrame.from_records(rows, columns=columns)
+    """Read the benchmark CSV; only its ``guid`` and ``sequence`` columns are used (any order)."""
+    return pd.DataFrame.from_records(
+        list(read_rows(Path(path), reference=True)), columns=INPUT_COLS
+    )
 
 
 def log2_targets(df: pd.DataFrame) -> np.ndarray:
