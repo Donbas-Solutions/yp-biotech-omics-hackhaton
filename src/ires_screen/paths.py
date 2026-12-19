@@ -10,7 +10,8 @@ REPO_ROOT: Path = Path(__file__).resolve().parents[2]
 
 TRAIN_ENV_VAR = "IRES_TRAIN_PATH"
 DEFAULT_TRAIN_PATH = "data/raw/KSEWinOmicsHackathon2026/Data/WinOmicsHack_YP_IRES_train.tsv"
-#: The two trainable models: the kernel/pool stack alone, and its blend with the tree heads.
+#: The two trainable models: the kernel/pool stack alone, and its blend with the tree and
+#: LightGBM heads.
 MODEL_KINDS: tuple[str, ...] = ("ensemble", "base")
 DEFAULT_MODEL_KIND = "ensemble"
 DEFAULT_MODEL_RELPATHS: dict[str, Path] = {

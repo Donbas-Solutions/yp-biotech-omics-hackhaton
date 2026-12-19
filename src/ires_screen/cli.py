@@ -1,6 +1,6 @@
 """Command line interface: ``ires-screen {train,predict,evaluate}``.
 
-All three commands use the ensemble (kernel/pool stack plus tree heads) unless
+All three commands use the ensemble (kernel/pool stack, tree heads and LightGBM heads) unless
 ``--model-type base`` selects the kernel/pool stack alone.
 """
 
@@ -40,8 +40,8 @@ def _add_model_options(p: argparse.ArgumentParser) -> None:
         "--model-type",
         choices=MODEL_KINDS,
         default=DEFAULT_MODEL_KIND,
-        help="ensemble: kernel/pool stack blended with tree heads (needs ViennaRNA, default); "
-        "base: kernel/pool stack alone",
+        help="ensemble: kernel/pool stack blended with tree and LightGBM heads "
+        "(needs ViennaRNA, default); base: kernel/pool stack alone",
     )
     p.add_argument(
         "--cache",
