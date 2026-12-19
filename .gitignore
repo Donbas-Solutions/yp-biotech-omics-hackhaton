@@ -1,4 +1,4 @@
-# --- Python
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -11,7 +11,7 @@ dist/
 htmlcov/
 .ipynb_checkpoints/
 
-# --- Local data. Keep the guides and the empty raw directory.
+# Local data. The guides and the empty raw directory stay tracked.
 /data/*
 !/data/README.md
 !/data/README.uk.md
@@ -53,7 +53,7 @@ data_iresite/
 /Task/
 /repo/
 
-# --- Trained models embed training sequences (kernel model) -> same restriction as the data.
+# Trained models embed training sequences, so they follow the same rule as the data.
 /models/*
 !/models/.gitkeep
 *.joblib
@@ -66,14 +66,14 @@ data_iresite/
 *.safetensors
 *.ckpt
 
-# --- Generated reports: metrics JSON and figures are tracked, bulky/derived tables are not.
+# Generated reports: metrics JSON and figures are tracked, bulky derived tables are not.
 reports/oof_*
 /reports/local/
 /outputs/
 /cache/
 *.log
 
-# --- Editors / OS
+# Editors / OS
 .DS_Store
 .idea/
 .vscode/

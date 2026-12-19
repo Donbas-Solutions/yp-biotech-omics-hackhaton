@@ -24,7 +24,7 @@ def main():
     try:
         if args.input_only:
             records = check(args.submission, reference=True)
-            print(f"Вхідний CSV перевірено. Записів — {len(records)}.")
+            print(f"Вхідний CSV перевірено. Записів: {len(records)}.")
             return
         actual = check(args.submission)
         if args.reference:
@@ -36,7 +36,7 @@ def main():
                 raise ValueError(f"Пропущено {missing}, зайвих {extra}, змінено sequence {changed}")
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
-    print(f"Формат CSV перевірено. Записів — {len(actual)}.")
+    print(f"Формат CSV перевірено. Записів: {len(actual)}.")
     print("Склад звірено з вхідним CSV." if args.reference else "Склад записів не звірено.")
 
 
