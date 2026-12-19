@@ -10,6 +10,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -393,3 +394,50 @@ def test_evaluate_ensemble_writes_its_own_report(workdir, monkeypatch):
     assert len(data["folds"]) == 3
     assert {"centre", "beta"} <= set(data["folds"][0]["calibrator"])
     assert "blend_single_calibrator_leaflet_rhi" in data["reports"]
+
+
+def test_evaluate_saves_held_out_predictions_in_the_check_cv_format(workdir, monkeypatch):
+    from ires_screen.data import read_train
+    from ires_screen.evaluation import evaluation_split
+
+    monkeypatch.setattr("ires_screen.pipeline.git_commit", lambda: "abc1234")
+    oof_path = workdir / "oof.csv"
+    rc = main(
+        [
+            "evaluate",
+            "--model-type",
+            "base",
+            "--config",
+            str(workdir / "small.yaml"),
+            "--train",
+            str(workdir / "train.tsv"),
+            "--report",
+            str(workdir / "cv.json"),
+            "--save-oof",
+            str(oof_path),
+        ]
+    )
+    assert rc == 0
+    frame = pd.read_csv(oof_path, keep_default_na=False, dtype={"guid": str})
+    split = evaluation_split(read_train(workdir / "train.tsv"), 3)
+    assert split.align_predictions(frame).shape == (len(frame), 3)
+    assert np.isfinite(frame.filter(like="log2_").to_numpy()).all()
+
+
+def test_evaluate_refuses_to_overwrite_the_training_table_with_predictions(workdir):
+    with pytest.raises(SystemExit, match="Refusing to overwrite"):
+        main(
+            [
+                "evaluate",
+                "--model-type",
+                "base",
+                "--config",
+                str(workdir / "small.yaml"),
+                "--train",
+                str(workdir / "train.tsv"),
+                "--report",
+                str(workdir / "cv.json"),
+                "--save-oof",
+                str(workdir / "train.tsv"),
+            ]
+        )

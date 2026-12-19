@@ -1,7 +1,7 @@
 """Command line interface: ``ires-screen {train,predict,evaluate}``.
 
-``train`` and ``predict`` use the ensemble (kernel/pool stack + tree heads) unless
-``--model-type base`` asks for the kernel/pool stack alone. ``evaluate`` scores that stack.
+All three commands use the ensemble (kernel/pool stack plus tree heads) unless
+``--model-type base`` selects the kernel/pool stack alone.
 """
 
 from __future__ import annotations
@@ -95,6 +95,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--report",
         type=Path,
         help="metrics JSON (default: reports/local/cv_<model-type>.json)",
+    )
+    e.add_argument(
+        "--save-oof",
+        type=Path,
+        help="also write the held-out log2 predictions as guid,fold,log2_* CSV "
+        "(readable by scripts/check_cv.py --oof)",
     )
     return parser
 
@@ -249,6 +255,11 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"\nmetrics written to {report_path}")
+    if args.save_oof:
+        _protect_destination(args.save_oof, train=train_path(args.train, cfg.data.train_path))
+        args.save_oof.parent.mkdir(parents=True, exist_ok=True)
+        result.oof_table().to_csv(args.save_oof, index=False)
+        print(f"held-out predictions written to {args.save_oof}")
     return 0
 
 

@@ -15,6 +15,7 @@ import pandas as pd
 
 from ires_screen.calibration import CommonSlopeCalibrator
 from ires_screen.config import Config
+from ires_screen.constants import LOG2_COLS
 from ires_screen.cv import Fold, make_folds
 from ires_screen.data import log2_targets, make_submission, normalize_sequence
 from ires_screen.evaluation import PRIMARY_REPORT, EvaluationSplit, evaluation_split, score_oof
@@ -51,6 +52,13 @@ class CVResult:
     @property
     def folds(self) -> list[Fold]:
         return self.split.folds
+
+    def oof_table(self) -> pd.DataFrame:
+        """Held-out calibrated log2 predictions as ``guid,fold,log2_*`` (``check_cv`` format)."""
+        table = self.split.manifest.copy()
+        for j, column in enumerate(LOG2_COLS):
+            table[column] = self.oof_calibrated[:, j]
+        return table
 
     def to_dict(self, config: Config) -> dict:
         note = (
@@ -242,7 +250,6 @@ class IRESPipeline:
         log2 = self.predict_log2(df_in["sequence"].tolist())
         return make_submission(df_in["guid"].tolist(), df_in["sequence"].tolist(), log2)
 
-    # -- persistence -----------------------------------------------------------------------
     def save(self, path: str | Path) -> Path:
         out = Path(path)
         out.parent.mkdir(parents=True, exist_ok=True)
