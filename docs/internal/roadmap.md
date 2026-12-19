@@ -17,6 +17,12 @@ to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute ru
 * [x] EDA: pool artifact, hepatocyte regime, RNA-seq narrative (`docs/eda_findings.md`).
 * [x] Pool classifier upgrade: neighbour votes + L2 regularisation + collapse guard
       (pool top-1 73 % -> 79.5 %; CV 36.1 -> 37.2 after calibration with local S3 thresholds).
+* [x] Element descriptors and the actives-only head (nested CV 35.74 -> 36.29).
+* [x] Tree heads on composition, motif and ViennaRNA structure features, blended 50/50 with the
+      kernel/pool stack: nested CV **37.55** (`reports/cv_ensemble.json`).
+* [x] One package (`ires_screen`, tree heads in `ires_screen.trees`), one CLI with the ensemble as the
+      default model, every hyper-parameter in `configs/default.yaml`.
+* [x] Hepatocyte bonus: specialist compared with the main column (main column recommended).
 
 ## Next (in order of expected score gain per hour)
 
@@ -28,17 +34,18 @@ to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute ru
    "sub-library -> length window" classification.
 2. **IRES-signal model for Picornaviridae** (S1 mtubes, S2, S3 are limited here).
    * alignment features: identity to the nearest training actives / to PV IRES (MSA of homologs);
-   * secondary structure (ViennaRNA: MFE, ensemble diversity, domain-level features);
+   * secondary structure: ViennaRNA features are in the tree heads; domain-level features are open;
    * RNA language-model embeddings (RiNALMo / RNA-FM / Nucleotide Transformer) on Colab, fed into
      the same stacker as one more level-1 expert.
 3. **Cell-type descriptors** from the RNA-seq extension (ITAF expression: PTBP1, PCBP2, CSDE1,
-   HNRNPA1, SRSF3, ...) to share strength between cell types. Only worth it if CV improves; the
-   presentation needs the logic and sources either way.
+   HNRNPA1, SRSF3, ...) to share strength between cell types. Implemented as an optional tree head
+   (`use_shared`), switched off in the ensemble; the presentation needs the logic and sources either way.
 4. **Augmentation (optional).** Public viral homologs for the MSA / structure models; document every
    source and how it enters training (organizers ask for this explicitly).
-5. **Bonus: single-cell-type specialist** once the organizers announce the cell type.
+5. **Bonus:** done; submit the main model's hepatocyte column ([bonus guide](../bonus.md)).
 6. **Packaging for the freeze:** re-run `make test cv`, check `python predict.py` on a template-shaped
-   input from a clean clone, update README numbers, tag the commit.
+   input from a clean clone, copy the trained `models/ires_ensemble.joblib` next to the repository (the
+   first `predict.py` run otherwise trains it, about 10 minutes on a laptop), tag the commit.
 
 ## Questions for the organizers (mentor session)
 

@@ -4,6 +4,23 @@
 
 ## Method
 
+The submitted model is an [ensemble](ensemble.md) of two models. Their z-scored out-of-fold scores are averaged
+50/50 and calibrated once.
+
+```
+sequence ──┬─ kernel/pool stack (below) ───────────────────────┐
+           └─ tree heads: boosting + random forest on 89       ├─ 50/50 blend ─ one calibration ─ 2**x ─ ratio
+              composition, motif and ViennaRNA features ───────┘
+```
+
+* The [tree heads](../src/ires_screen/trees/model.py) are gradient boosting and a random forest per cell type on
+  89 features of composition, motifs, end regions and ViennaRNA structure (MFE, partition function, base-pair
+  probabilities, helix and loop statistics).
+  A "full range" head and a head clipped at log2 = -1 are averaged. Settings: the `trees:` section of
+  [configs/default.yaml](../configs/default.yaml).
+
+The kernel/pool stack in detail:
+
 ```
 sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────────┐ level-1 experts, out-of-fold
            ├─ pool model: expected background offsets ────────┤ (inner cluster-grouped CV)
@@ -35,7 +52,8 @@ sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────�
   [blend](../src/ires_screen/fusion.py) weight comes from a small grid and is chosen on
   out-of-fold predictions of the training partition. It must beat weight zero by 0.1 points.
 * [Calibration](../src/ires_screen/calibration.py) preserves S1, S2 and S4 ranks within a
-  single fold. Separate calibration maps can change pooled ranks across folds.
+  single fold. Separate calibration maps can change pooled ranks across folds. In the ensemble the stack's
+  raw score (before this step) enters the blend, which has its own calibration.
 
 ### Validation
 
@@ -77,7 +95,8 @@ old predictions from a different split.
 ### Descriptors and augmentation
 
 The model uses sequence descriptors (basic, k-mer and 63 element descriptors computed from the
-sequence itself) and estimated background offsets, with a separate regressor for each cell type.
+sequence itself, plus 89 composition, motif and ViennaRNA structure features in the tree heads) and
+estimated background offsets, with a separate regressor for each cell type.
 The RNA-seq matrices (GEO GSE81965 myotubes, GSE146023 hepatocytes, GSE245739 CD8+ T cells) do
 not enter the model. With three cell types a cell descriptor takes only three distinct values,
 and the separate regressors already capture cell-specific effects. Training uses the organizer
@@ -86,8 +105,26 @@ because they have no measurements relative to PV in these three cell types.
 
 ## Current results
 
-The `nested_cluster_v2` protocol, official S3 thresholds, pooled held-out predictions.
-The base model is the previous version without the element descriptors and the actives-only head.
+The submitted ensemble under the `nested_cluster_v2` protocol (seed 42): every outer training part refits both
+members and the blend calibration. Official S3 thresholds, pooled held-out predictions.
+Report: [reports/cv_ensemble.json](../reports/cv_ensemble.json).
+
+| Model | Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 |
+|---|---:|---:|---:|---:|---:|
+| Kernel/pool stack | 36.37 | 13.85 | 6.59 | 0.00 | 15.93 |
+| Tree heads | 35.28 | 13.83 | 6.45 | 0.00 | 15.00 |
+| **Ensemble** | **37.55** | 14.23 | 7.16 | 0.00 | 16.15 |
+
+The figures come from a Linux run (Python 3.13.18, pinned libraries). The kernel/pool stack alone scores 36.29 on
+macOS (fold mean 37.58, SD 1.82) against 36.37 on Linux (37.70, 1.95); platform arithmetic moves a total by about 0.1.
+Fold mean 39.04 (SD 1.45). Picornaviridae only: 34.37. With one calibrator over all pooled predictions the
+ensemble scores 38.21 (diagnostic). Reproduce with `make cv` (about 18 minutes on 32 vCPUs); see
+[ensemble.md](ensemble.md) for the interpretation.
+
+### Kernel/pool stack: element descriptors and actives-only head
+
+The kernel/pool stack alone (`make cv MODEL=base`; the table below is a macOS run), with the previous version (no element descriptors and
+no actives-only head) as the base.
 
 | Seed | Version | Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 | Fold mean (SD) |
 |---:|---|---:|---:|---:|---:|---:|---:|
@@ -102,7 +139,7 @@ The two changes add about 0.5 to 0.9 points, almost all of it in S2. Picornaviri
 The fold spread is about 1.5, so a gain of one point is within noise. Specialised level-2 heads
 for classification (S1) and extra kernel scales (k = 4, 5, 7, 8) did not help in separate tests.
 The blend weight chosen inside each outer training partition ranged from 0 to 0.1.
-Reproduce with `make cv`; the run takes about 7 minutes on 8 cores.
+Reproduce with `make cv MODEL=base`; the run takes about 7 minutes on 8 cores.
 
 ## Earlier results before nested calibration
 
@@ -139,14 +176,15 @@ After [setup](../README.md), run this from the repository root.
 A separate output path preserves the original report.
 
 ```shell
-python -m ires_screen -v evaluate --report reports/local/cv_metrics.json
+python -m ires_screen -v evaluate --model-type ensemble     # reports/local/cv_ensemble.json
+python -m ires_screen -v evaluate --model-type base         # reports/local/cv_base.json
 ```
 
 ## Limitations and failure modes
 
 1. Assay background varies with length and pool. In myotubes the span is about 4.4 log₂ units.
    A different mix of pools or lengths could reduce accuracy.
-2. Spearman correlations among active rows are 0.18 in myotubes, 0.41 in T cells and 0.51
+2. Spearman correlations among active rows are 0.23 in myotubes, 0.44 in T cells and 0.52
    in hepatocytes. Ranking within this group remains difficult.
 3. Almost all active myotube and T-cell records belong to Picornaviridae.
    Performance on other families remains uncertain.

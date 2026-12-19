@@ -1,5 +1,7 @@
 # Hepatocyte bonus
 
+[Українська версія](bonus.uk.md) · [Main solution](../README.md) · [Ensemble](ensemble.md)
+
 The [organizer update](https://github.com/YP-Biotech/KSEWinOmicsHackathon2026/blob/041fd8cec947db616d7c0b28d47bf0e1368145c5/BonusTaskDescription.md)
 allows a separate hepatocyte model or the hepatocyte column of the main submission.
 Keep the main submission intact in either case.
@@ -39,7 +41,8 @@ The specialist reads only `guid`, `sequence`, `cluster` and `rel_hepa`. The orga
 has 1,598 measured rows in 1,454 clusters after excluding 88 missing labels. It derives
 the log2 target and the active flag (ratio above one) from that single measurement.
 It computes sequence features and fits the tree regressors from [the ensemble](ensemble.md)
-with one target, seed 42 and no shared model. Four inner folds group by cluster and
+with one target, seed 42 and no shared model. The tree-head hyper-parameters are the `trees:` section of
+[configs/default.yaml](../configs/default.yaml). Four inner folds group by cluster and
 balance hepatocyte activity alone. Their held-out scores determine scaling and calibration.
 
 ## Choose the CSV layout

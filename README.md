@@ -36,10 +36,24 @@ composition, motif and ViennaRNA structure features ([details](docs/ensemble.md)
 To prepare it in advance, run `python train.py` (or `make train`). Pass `--retrain` after changing the
 training data or settings. Keep data, models and submissions local.
 
-`--model-type base` selects the kernel/pool stack alone (`models/ires_screen.joblib`, no ViennaRNA needed).
+A trained `models/ires_ensemble.joblib` can be copied to another machine that uses the same pinned environment.
+Training there takes about 10 minutes on a laptop, and 430 predictions take about 90 seconds.
+`--model-type base` selects the kernel/pool stack alone (`models/ires_screen.joblib`).
 `python -m ires_screen.ensemble {train,predict}` is an alias of the default commands.
-The local validation below and `make cv` concern the kernel/pool stack; the ensemble figures are in
-[docs/ensemble.md](docs/ensemble.md).
+
+## Repository layout
+
+```
+src/ires_screen/      pipeline, ensemble, CLI, scoring, CV, calibration, config
+  models/ features/   kernel ridge, pool model, level-2 stack, actives-only head; sequence descriptors
+  trees/              tree heads on composition, motif and ViennaRNA structure features
+configs/default.yaml  every hyper-parameter (kernel/pool stack, tree heads, ensemble weight)
+scripts/              submission and split checkers, bonus comparison, figures
+tests/                synthetic-data tests; real-data tests run when data/raw is present
+reports/              CV reports; cv_ensemble.json is the current one
+docs/                 method, ensemble, bonus, data analysis, slides (Ukrainian twins: *.uk.md)
+warmup/               Warm-up stage deliverables
+```
 
 ## Hepatocyte bonus
 
@@ -49,13 +63,14 @@ with the main models and CSV export. With the environment and training path set 
 
 ## Local validation
 
-The model and its calibrator are fitted without the held-out clusters in each of five folds.
-**36.29/75** with the official thresholds (seed 42; 36.61 with seed 7). The same protocol gives
-35.74 and 35.73 without the element descriptors and the actives-only head. The fold spread is
-about 1.5 points, and the hidden benchmark score is unknown. The earlier **36.33/75** used
-pooled calibration and a different split, so it is not comparable.
+The ensemble, both members and the blend calibration are refitted without the held-out clusters in each of
+five folds: **37.55/75** with the official thresholds (seed 42, pooled held-out predictions; fold mean 39.04,
+SD 1.45). The members score 36.37 (kernel/pool stack) and 35.28 (tree heads) under the same protocol. The fold
+spread is about 1.5 points, and the hidden benchmark score is unknown. These figures come from a Linux run;
+the same kernel/pool stack scores 36.29 on macOS, so platform arithmetic moves a total by about 0.1. Reproduce with `make cv` (about 18
+minutes on 32 vCPUs) or `make cv MODEL=base` for the kernel/pool stack alone (about 7 minutes on 8 cores).
 
-[Historical CV report](reports/cv_metrics.json) · [Exploratory analysis](docs/eda_findings.md) · [Slides (Ukrainian, open locally)](docs/presentation.uk.html)
+[CV report](reports/cv_ensemble.json) · [Ensemble evidence](docs/ensemble.md) · [Exploratory analysis](docs/eda_findings.md) · [Slides (Ukrainian, open locally)](docs/presentation.uk.html)
 
 The main model uses the organizer table only. IRESite is optional for Warm-up.
 No IRESite records were used. Its effect on the score is unknown. The [MIT licence](LICENSE) covers code only.
