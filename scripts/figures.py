@@ -48,6 +48,7 @@ BLOCKS = (
 MODELS = (
     ("kernel_pool_calibrated_leaflet_rhi", "Kernel/pool stack", "grey"),
     ("tree_heads_calibrated_leaflet_rhi", "Tree heads", "amber"),
+    ("lgbm_heads_raw_leaflet_rhi", "LightGBM heads", "slate"),
     (PRIMARY_REPORT, "Ensemble", "accent"),
 )
 PALETTES = {
@@ -242,16 +243,16 @@ def fig_pools(df, Y, c, out, theme, cfg: Config) -> None:
 
 
 def fig_results(report, oof, Y, c, out, theme) -> None:
-    colors = {"grey": c["grey"], "amber": c["amber"], "accent": c["accent"]}
+    colors = {"grey": c["grey"], "amber": c["amber"], "slate": c["slate"], "accent": c["accent"]}
     cells = cell_colors(c)
     fig, (a, b) = plt.subplots(1, 2, figsize=(11.5, 3.9), gridspec_kw={"width_ratios": [1.15, 1]})
     x = np.arange(len(BLOCKS))
-    width = 0.24
+    width = 0.2
     a.bar(x, [m for _, _, m in BLOCKS], width=0.86, color=c["grid"], zorder=0)
     for k, (key, label, color) in enumerate(MODELS):
         rep = report["reports"][key]
         values = [rep[block] for block, _, _ in BLOCKS]
-        offset = (k - 1) * width
+        offset = (k - (len(MODELS) - 1) / 2) * width
         a.bar(
             x + offset,
             values,
@@ -271,11 +272,11 @@ def fig_results(report, oof, Y, c, out, theme) -> None:
                 fontweight="bold" if key == PRIMARY_REPORT else "normal",
             )
     a.set_xticks(x, [f"{blk}\n{name}\n(max {m})" for blk, name, m in BLOCKS], fontsize=8)
-    a.set_ylim(0, 28)
+    a.set_ylim(0, 30)
     a.grid(axis="x", visible=False)
     a.set_ylabel("points")
     a.set_title("Points by scoring block, total of 75")
-    a.legend(loc="upper center", ncols=3, fontsize=7.5, columnspacing=1.0, handlelength=1.2)
+    a.legend(loc="upper center", ncols=2, fontsize=7.5, columnspacing=1.0, handlelength=1.2)
     for j, cell in enumerate(CELL_TYPES):
         m = np.isfinite(Y[:, j])
         active = (Y[m, j] > 0).astype(int)

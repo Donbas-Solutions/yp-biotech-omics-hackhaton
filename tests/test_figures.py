@@ -17,6 +17,7 @@ REPORT_KEYS = (
     PRIMARY_REPORT,
     "kernel_pool_calibrated_leaflet_rhi",
     "tree_heads_calibrated_leaflet_rhi",
+    "lgbm_heads_raw_leaflet_rhi",
 )
 
 
