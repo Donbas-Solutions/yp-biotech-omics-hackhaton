@@ -21,6 +21,6 @@ repos:
       - id: no-organizer-data
         name: organizer data and trained models must not be committed
         entry: python scripts/check_repository.py
-        language: system
+        language: python
         pass_filenames: false
         always_run: true
