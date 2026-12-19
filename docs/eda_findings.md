@@ -76,7 +76,7 @@ families and keeps the pool structure within the family.
 
 * log2 activity in hepatocytes is roughly unimodal around zero (median +0.15) and 56 % of rows are active.
 * Its Spearman correlation with the other cell types is negative, -0.36 against myotubes and -0.38 against T
-  cells, while myotubes against T cells is +0.74.
+  cells, while myotubes against T cells is +0.70 on the same 1,598 rows.
 * Hypothesis, consistent with the data and not tested: hepatocyte ratios are inflated because the PV IRES
   reference is weak in these cells. The extension RNA-seq (GSE81965, GSE146023, GSE245739) shows that two
   known trans-acting factors of the PV IRES are low in hepatocytes:
