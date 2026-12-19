@@ -36,10 +36,12 @@ to predict, since a saved model is a pickle (see [ensemble](ensemble.md#operatio
 ```shell
 python -m pytest
 python -m pytest tests/test_scoring.py -q
+python -m pytest -m "not slow"
 python -m pytest --cov
 ```
 
-* The suite has 156 tests and takes about four minutes. Most of the time goes to the cross-validation tests.
+* The suite has 156 tests and takes about four minutes. Three tests of the nested cross-validation of the ensemble
+  carry the `slow` marker and take more than half of that time, so `-m "not slow"` gives a quick run.
 * Tests use a synthetic table from `tests/conftest.py`, so they run without organizer data and CI never sees it.
 * Tests that need the organizer table carry the `data` marker and skip themselves when the table is missing.
 * `test_config.py` fails when `configs/default.yaml` and the dataclass defaults differ. Add a hyper-parameter to
@@ -87,10 +89,17 @@ and carry `!` rules: `warmup/composition.csv` and `warmup/feature_stats.csv`, wh
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main` and on pull requests.
 
-| Job          | Steps                                                                        |
-| ------------ | ---------------------------------------------------------------------------- |
-| `repository` | Full checkout, then `scripts/check_repository.py --history`                  |
-| `test`       | uv environment with Python 3.13, `make lint`, `pytest --cov`                 |
+| Job                | Steps                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `repository`       | Full checkout, `scripts/check_repository.py --history`, the documentation link test |
+| `test (fast)`      | uv environment with Python 3.13, `make lint`, `pytest -m "not slow"`                |
+| `test (nested-cv)` | The same environment, `pytest -m slow`                                              |
+
+The `repository` job always runs. The `test` job is skipped when a push or pull request changes only `docs/`,
+Markdown files or `LICENSE`, because those files do not change what the tests exercise. A new push to the same
+branch cancels the run that is still in progress. The two `test` jobs run in parallel, so the slow tests do not
+add to the time of the rest of the suite. CI does not measure coverage, because each job sees only part of the
+tests; run `pytest --cov` locally for that.
 
 ## Conventions
 

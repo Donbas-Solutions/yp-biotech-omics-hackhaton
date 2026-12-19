@@ -234,7 +234,9 @@ def test_seed_flag_overrides_config(workdir):
     assert json.loads(report.read_text(encoding="utf-8"))["seed"] == 11
 
 
-@pytest.mark.parametrize("kind", ["base", pytest.param("ensemble", marks=needs_rna)])
+@pytest.mark.parametrize(
+    "kind", ["base", pytest.param("ensemble", marks=[needs_rna, pytest.mark.slow])]
+)
 def test_submission_rehearsal(workdir, record_property, kind):
     """Use real entry points from a clean directory, with synthetic data only."""
     root = Path(__file__).resolve().parents[1]
@@ -371,6 +373,7 @@ def test_wrong_model_type_for_a_saved_model_is_a_clear_error(workdir):
 
 
 @needs_rna
+@pytest.mark.slow
 def test_evaluate_ensemble_writes_its_own_report(workdir, monkeypatch):
     monkeypatch.setattr("ires_screen.pipeline.git_commit", lambda: "abc1234")
     report = workdir / "cv_ensemble.json"

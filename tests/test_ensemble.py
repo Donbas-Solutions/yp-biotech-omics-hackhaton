@@ -38,6 +38,7 @@ def test_blend_weight_changes_the_ranking(fitted, synthetic_df):
     assert not np.allclose(a, b)
 
 
+@pytest.mark.slow
 def test_cross_validation_reports_all_components(synthetic_df, small_config):
     from dataclasses import replace
 

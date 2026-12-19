@@ -60,7 +60,10 @@ known-first-party = ["ires_screen"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-markers = ["data: needs the organizer dataset (skipped when it is not available)"]
+markers = [
+    "data: needs the organizer dataset (skipped when it is not available)",
+    "slow: nested cross-validation of the ensemble, run as a separate CI job",
+]
 filterwarnings = ["ignore::UserWarning:sklearn.model_selection"]
 
 [tool.coverage.run]
