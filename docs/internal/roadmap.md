@@ -21,8 +21,11 @@ on a laptop.
 * [x] Element descriptors and the actives-only head: nested cross-validation 35.74 to 36.29.
 * [x] Tree heads on composition, motif and ViennaRNA structure features, blended 50/50 with the kernel/pool
       stack: nested cross-validation 37.55 (`reports/cv_ensemble.json`).
-* [x] One package (`ires_screen`, tree heads in `ires_screen.trees`), one CLI with the ensemble as the default
-      model, every hyper-parameter in `configs/default.yaml`.
+* [x] LightGBM heads on k-mer, motif and windowed folding features, blended with the first two models: nested
+      cross-validation 38.05. The gain of 0.50 comes almost entirely from S4; the feature variant was chosen
+      after seeing results.
+* [x] One package (`ires_screen`, tree heads in `ires_screen.trees`, LightGBM heads in `ires_screen.lgbm`),
+      one CLI with the ensemble as the default model, every hyper-parameter in `configs/default.yaml`.
 * [x] Hepatocyte bonus: the specialist was compared with the main column, and the main column is recommended.
 * [x] Documentation set with Ukrainian twins and figures that are checked against the report.
 
@@ -30,7 +33,7 @@ on a laptop.
 
 1. Push the last commit and check that CI on `main` is green.
 2. Copy `models/ires_ensemble.joblib` to the machine that runs the benchmark. Without it, the first
-   `predict.py` run trains the model, which takes about nine minutes on a laptop.
+   `predict.py` run trains the model, which takes about eleven minutes on a laptop.
 3. On the benchmark: `scripts/check_submission.py --input-only`, then `predict.py`, then
    `scripts/check_submission.py --reference`. See [usage](../usage.md).
 4. Submit `submission_Donbas_Solutions.csv` through the organizers' channel. The file is never committed. Its

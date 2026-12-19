@@ -16,13 +16,14 @@ in myotubes, CD8+ T cells and hepatocytes.
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-171717?logo=python&logoColor=white)
 ![scikit-learn 1.10](https://img.shields.io/badge/scikit--learn-1.10-171717?logo=scikitlearn&logoColor=white)
 ![ViennaRNA 2.8](https://img.shields.io/badge/ViennaRNA-2.8-171717)
-![Local CV 37.55 of 75](https://img.shields.io/badge/local_CV-37.55_%2F_75-171717)
+![LightGBM 4.7](https://img.shields.io/badge/LightGBM-4.7-171717)
+![Local CV 38.05 of 75](https://img.shields.io/badge/local_CV-38.05_%2F_75-171717)
 
 [What it does](#what-it-does) · [Results](#results) · [How it works](#how-it-works) · [Data](#data) · [Project structure](#project-structure) · [Quick start](#quick-start) · [In depth](#in-depth) · [Documentation](#documentation)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-dark.svg">
-  <img src="docs/assets/results-light.svg" alt="Left: points per scoring block for the kernel/pool stack, the tree heads and the ensemble, out of 21, 18, 15 and 21. Right: precision-recall curves of the ensemble for myotubes, T cells and hepatocytes." width="100%">
+  <img src="docs/assets/results-light.svg" alt="Left: points per scoring block for the kernel/pool stack, the tree heads, the LightGBM heads and the ensemble, out of 21, 18, 15 and 21. Right: precision-recall curves of the ensemble for myotubes, T cells and hepatocytes." width="100%">
 </picture>
 
 </div>
@@ -32,7 +33,7 @@ in myotubes, CD8+ T cells and hepatocytes.
 | Feature                        | What it does                                                                                                                                                       |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Three outputs per sequence** | `rel_mtubes`, `rel_tcell` and `rel_hepa`: positive ratios to the PV IRES, where 1 means equal activity. The organizers score the log2 of these values.             |
-| **Ensemble of two models**     | A kernel/pool stack and tree heads are blended 50/50 on z-scored out-of-fold scores, then calibrated once.                                                         |
+| **Ensemble of three models**   | A kernel/pool stack, tree heads and LightGBM heads are blended 50/50 in two steps on z-scored out-of-fold scores, with a calibration after each step.             |
 | **Assay background model**     | Inactive sequences sit on about 18 discrete activity levels that depend mostly on length. The kernel/pool stack predicts the level explicitly.                     |
 | **RNA structure features**     | The tree heads use ViennaRNA minimum free energy, partition function, base-pair probabilities and helix and loop statistics next to composition and motif counts. |
 | **Validation like the test**   | Nested cross-validation over identity clusters, the official formulas and thresholds, and a fixed split whose hash is stored in every report.                      |
@@ -42,20 +43,24 @@ in myotubes, CD8+ T cells and hepatocytes.
 ## Results
 
 Local estimate: nested cross-validation, five folds of whole clusters, seed 42, pooled held-out
-predictions, official thresholds. Every outer training part refits both models and the calibration.
+predictions, official thresholds. Every outer training part refits all models and both calibrations.
 
 | Model                    |     Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 |
 | ------------------------ | --------: | ------: | ------: | ------: | ------: |
 | Kernel/pool stack        |     36.37 |   13.85 |    6.59 |    0.00 |   15.93 |
 | Tree heads               |     35.28 |   13.83 |    6.45 |    0.00 |   15.00 |
-| **Ensemble (submitted)** | **37.55** |   14.23 |    7.16 |    0.00 |   16.15 |
+| LightGBM heads           |     35.90 |   13.61 |    6.23 |    0.00 |   16.05 |
+| **Ensemble (submitted)** | **38.05** |   14.27 |    7.21 |    0.00 |   16.57 |
 
-* The score on the hidden benchmark is unknown. The five fold totals are 38.5, 37.2, 39.1, 41.2 and 39.2
-  (mean 39.04, SD 1.45), so a difference of one point between two models is within noise.
-* S3 is zero. The RMSE among actives is 0.666, 0.699 and 0.386 (myotubes, T cells, hepatocytes) and the
+* The score on the hidden benchmark is unknown. The five fold totals are 38.9, 38.3, 39.2, 41.0 and 39.1
+  (mean 39.28, SD 1.01), so a difference of one point between two models is within noise.
+* The LightGBM heads add 0.50 points to the blend of the first two models (37.55), almost all in S4. The
+  variant of their features was chosen after seeing results, so treat the gain as probable, not proven. See
+  [ensemble](docs/ensemble.md#evidence).
+* S3 is zero. The RMSE among actives is 0.673, 0.701 and 0.387 (myotubes, T cells, hepatocytes) and the
   official thresholds are 0.491, 0.698 and 0.386.
 * Active myotube and T-cell sequences are almost all Picornaviridae. On Picornaviridae alone the ensemble
-  scores 34.37.
+  scores 34.64.
 * The numbers come from a Linux run. The same code on macOS moves a total by about 0.1.
 
 Report: [reports/cv_ensemble.json](reports/cv_ensemble.json). Details: [validation](docs/validation.md).
@@ -67,10 +72,14 @@ flowchart LR
     S[Sequence] --> A["Kernel/pool stack<br/>spectrum-kernel ridge, assay-pool model,<br/>boosting per cell type, actives-only head"]
     S --> V["ViennaRNA folding and<br/>89 composition, motif and<br/>positional features"]
     V --> T["Tree heads<br/>boosting and random forest,<br/>full-range and clipped"]
+    S --> G["LightGBM heads<br/>1,440 k-mer, motif and<br/>windowed folding features"]
     A -->|z-score| B["Blend 50/50"]
     T -->|z-score| B
-    B --> C["One calibration<br/>centre on actives, shrink"]
-    C --> R["log2 to ratio<br/>2^x"]
+    B --> C["Calibration<br/>centre on actives, shrink"]
+    C -->|"shift and scale"| D["Blend 50/50"]
+    G -->|"shift and scale"| D
+    D --> E["Calibration<br/>centre on actives, shrink"]
+    E --> R["log2 to ratio<br/>2^x"]
 ```
 
 1. The **kernel/pool stack** compares sequences by shared 6-mers, estimates which assay pool a sequence falls
@@ -78,10 +87,15 @@ flowchart LR
    cell type. A kernel model trained on active sequences only is blended in with a small weight.
 2. The **tree heads** fit gradient boosting (three seeds) and a random forest per cell type on 89 features.
    One group of heads sees the full log2 range, the other a range clipped at log2 = -1.
-3. The **blend** averages the z-scored out-of-fold scores of the two models with equal weights.
-4. The **calibration** centres the blend on the mean score of the training actives and shrinks it with one
-   common factor chosen for S3. S1, S2 and S4 depend only on ranks, so this costs nothing there.
-5. The prediction is clipped to log2 in [-20, 10] and converted to a ratio with `2**x`.
+3. The **LightGBM heads** fit one gradient-boosting regressor per cell type on 1,440 features: k-mer
+   frequencies, motif counts and windowed folding energies.
+4. The **first blend** averages the z-scored out-of-fold scores of the stack and the tree heads with equal
+   weights. A **calibration** centres it on the mean score of the training actives and shrinks it with one
+   common factor chosen for S3.
+5. The **second blend** averages that calibrated output with the LightGBM heads, each given one shift and
+   one scale, and a second calibration follows. S1, S2 and S4 depend only on ranks and a common scale, so the
+   calibrations cost nothing there.
+6. The prediction is clipped to log2 in [-20, 10] and converted to a ratio with `2**x`.
 
 ### Stack
 
@@ -89,7 +103,7 @@ flowchart LR
 | ------------- | ---------------------------------------------------------------------------------------- |
 | Language      | Python 3.13                                                                              |
 | Numerics      | NumPy, pandas, SciPy                                                                     |
-| Models        | scikit-learn (gradient boosting, random forest, DBSCAN), kernel ridge in NumPy and SciPy |
+| Models        | scikit-learn (gradient boosting, random forest, DBSCAN), LightGBM, kernel ridge in NumPy and SciPy |
 | RNA folding   | ViennaRNA 2.8                                                                            |
 | Configuration | YAML, mirrored by typed dataclasses                                                      |
 | Persistence   | joblib                                                                                   |
@@ -130,6 +144,7 @@ The organizer data is not part of this repository. See the [data guide](data/REA
 │   ├── models/             kernel ridge, pool model, level-2 stack, actives-only head
 │   ├── features/           basic, k-mer and sequence-element descriptors
 │   ├── trees/              tree heads with ViennaRNA structure features
+│   ├── lgbm/               LightGBM heads on k-mer, motif and windowed folding features
 │   ├── scoring.py          the official S1 to S4 formulas
 │   ├── evaluation.py       fixed outer split and pooled scoring
 │   ├── calibration.py      common-slope calibration
@@ -137,7 +152,7 @@ The organizer data is not part of this repository. See the [data guide](data/REA
 │   └── bonus.py            hepatocyte specialist
 ├── configs/default.yaml    every hyper-parameter
 ├── scripts/                submission, split and repository checks; figures; bonus comparison
-├── tests/                  156 tests on synthetic data, plus real-data checks when the table is present
+├── tests/                  168 tests on synthetic data, plus real-data checks when the table is present
 ├── reports/                cross-validation reports (cv_ensemble.json is the current one)
 ├── docs/                   documentation, figures and slides; Ukrainian twins end in .uk.md
 ├── data/                   data guide; raw/ holds the organizer table and is git-ignored
@@ -150,7 +165,8 @@ The organizer data is not part of this repository. See the [data guide](data/REA
 
 ## Quick start
 
-You need Conda (or micromamba) and the organizer training table.
+You need Conda (or micromamba) and the organizer training table. LightGBM also needs the OpenMP runtime of the
+system: `brew install libomp` on macOS, `libgomp1` on Debian-based Linux.
 
 ```shell
 conda env create -f environment.yml
@@ -164,10 +180,10 @@ python scripts/check_submission.py submission_Donbas_Solutions.csv --reference b
 
 | Command                          | Result                               | Time                                     |
 | -------------------------------- | ------------------------------------ | ---------------------------------------- |
-| `python -m pytest`               | 156 tests on synthetic data          | about 4 minutes                          |
-| `python train.py`                | `models/ires_ensemble.joblib`, 35 MB | about 9 minutes on a laptop with 8 cores |
-| `python predict.py`              | submission CSV with positive ratios  | about 90 seconds for 430 sequences       |
-| `python -m ires_screen evaluate` | `reports/local/cv_ensemble.json`     | about 18 minutes on 32 vCPUs             |
+| `python -m pytest`               | 168 tests on synthetic data          | about 4 minutes                          |
+| `python train.py`                | `models/ires_ensemble.joblib`, 36 MB | about 11 minutes on a laptop             |
+| `python predict.py`              | submission CSV with positive ratios  | about 2 minutes for 430 sequences        |
+| `python -m ires_screen evaluate` | `reports/local/cv_ensemble.json`     | about 23 minutes on 32 vCPUs             |
 
 `predict.py` trains the model first when `models/ires_ensemble.joblib` is missing. A trained model can be
 copied to another machine that uses the same pinned environment.
@@ -235,7 +251,8 @@ R_lo is 0.1247. R_hi is 0.4911 for myotubes, 0.6976 for T cells and 0.3858 for h
 <summary><b>Model files and portability</b></summary>
 
 A `.joblib` model is a pickle. It depends on the Python and library versions in `environment.yml` and on the
-class paths `ires_screen.ensemble.EnsemblePipeline` and `ires_screen.trees.model.IRESModel`. Train the model
+class paths `ires_screen.ensemble.EnsemblePipeline`, `ires_screen.trees.model.IRESModel` and
+`ires_screen.lgbm.model.LgbmModel`. Train the model
 in the environment that runs inference and load only models you trained yourself. A model trained on Linux
 and loaded on macOS with the same pins predicted within 0.006 log2 of the native model. Models embed training
 sequences, so they are git-ignored and the repository guard blocks them.
@@ -247,7 +264,7 @@ sequences, so they are git-ignored and the repository guard blocks them.
 
 * The assay background varies with length and pool. A benchmark with a different mix of lengths or pools
   could score lower.
-* Ranking within the actives is weak: Spearman 0.23 in myotubes, 0.44 in T cells and 0.52 in hepatocytes.
+* Ranking within the actives is weak: Spearman 0.24 in myotubes, 0.44 in T cells and 0.52 in hepatocytes.
 * The model has seen almost no active sequences outside Picornaviridae in myotubes and T cells.
 * Calibration narrows the predictions, so the magnitude of an individual ratio is not reliable.
 * Design choices were made on the same 1,686 rows that produce the estimate.

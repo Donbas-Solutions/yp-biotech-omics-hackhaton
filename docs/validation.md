@@ -51,31 +51,34 @@ held-out labels from its fitting and calibration, so that has to be established 
 
 ### Models
 
-| Model                                    |     Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 |
-| ---------------------------------------- | --------: | ------: | ------: | ------: | ------: |
-| Kernel/pool stack                        |     36.37 |   13.85 |    6.59 |    0.00 |   15.93 |
-| Tree heads                               |     35.28 |   13.83 |    6.45 |    0.00 |   15.00 |
-| **Ensemble, calibrated in each fold**    | **37.55** |   14.23 |    7.16 |    0.00 |   16.15 |
-| Ensemble without calibration             |     37.66 |   14.24 |    7.26 |    0.00 |   16.15 |
-| Ensemble, one calibrator over all folds  |     38.21 |   14.24 |    7.26 |    0.11 |   16.59 |
-| Ensemble on Picornaviridae rows only     |     34.37 |   11.73 |    7.10 |    0.00 |   15.54 |
+| Model                                   |     Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 |
+| --------------------------------------- | --------: | ------: | ------: | ------: | ------: |
+| Kernel/pool stack                       |     36.37 |   13.85 |    6.59 |    0.00 |   15.93 |
+| Tree heads                              |     35.28 |   13.83 |    6.45 |    0.00 |   15.00 |
+| LightGBM heads, uncalibrated            |     35.90 |   13.61 |    6.23 |    0.00 |   16.05 |
+| Kernel/pool stack and tree heads        |     37.55 |   14.23 |    7.16 |    0.00 |   16.15 |
+| **Ensemble, calibrated in each fold**   | **38.05** |   14.27 |    7.21 |    0.00 |   16.57 |
+| Ensemble without calibration            |     38.34 |   14.28 |    7.22 |    0.00 |   16.84 |
+| Ensemble, one calibrator over all folds |     38.39 |   14.28 |    7.22 |    0.05 |   16.84 |
+| Ensemble on Picornaviridae rows only    |     34.64 |   11.91 |    7.15 |    0.00 |   15.58 |
 
-The last two rows are diagnostics. The single calibrator sees all pooled predictions and the labels it is then
-scored on, which makes its S3 optimistic. The Picornaviridae row removes the contrast between families and keeps
-the structure within the family.
+The ensemble blends the three models above it. The row "Kernel/pool stack and tree heads" is the ensemble before
+the LightGBM heads were added, scored in the same run. The last three rows are diagnostics. The single calibrator
+sees all pooled predictions and the labels it is then scored on, which makes its S3 optimistic. The
+Picornaviridae row removes the contrast between families and keeps the structure within the family.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/results-dark.svg">
-  <img src="assets/results-light.svg" alt="Left: points per scoring block for the kernel/pool stack, the tree heads and the ensemble. Right: precision-recall curves of the ensemble in the three cell types, with the share of actives as dashed lines." width="100%">
+  <img src="assets/results-light.svg" alt="Left: points per scoring block for the kernel/pool stack, the tree heads, the LightGBM heads and the ensemble. Right: precision-recall curves of the ensemble in the three cell types, with the share of actives as dashed lines." width="100%">
 </picture>
 
 ### Per cell type
 
 | Cell type    | Rows | Actives | Share of actives | AUPRC | Spearman among actives | RMSE among actives | S3 threshold |
 | ------------ | ---: | ------: | ---------------: | ----: | ---------------------: | -----------------: | -----------: |
-| Myotubes     | 1,686 |     207 |            0.123 | 0.547 |                  0.230 |              0.666 |       0.4911 |
-| T cells      | 1,686 |     300 |            0.178 | 0.802 |                  0.442 |              0.699 |       0.6976 |
-| Hepatocytes  | 1,598 |     895 |            0.560 | 0.908 |                  0.522 |              0.386 |       0.3858 |
+| Myotubes     | 1,686 |     207 |            0.123 | 0.560 |                  0.240 |              0.673 |       0.4911 |
+| T cells      | 1,686 |     300 |            0.178 | 0.804 |                  0.440 |              0.701 |       0.6976 |
+| Hepatocytes  | 1,598 |     895 |            0.560 | 0.903 |                  0.523 |              0.387 |       0.3858 |
 
 AUPRC is well above the share of actives in every cell type. Ordering the actives is weaker, most of all in
 myotubes.
@@ -83,7 +86,7 @@ myotubes.
 ### Cell-type differences
 
 S4 correlates the predicted and measured log2 differences between two cell types over all sequences. The three
-correlations are 0.59 (myotubes minus T cells), 0.83 (myotubes minus hepatocytes) and 0.88 (T cells minus
+correlations are 0.63 (myotubes minus T cells), 0.85 (myotubes minus hepatocytes) and 0.89 (T cells minus
 hepatocytes).
 
 <picture>
@@ -93,7 +96,7 @@ hepatocytes).
 
 Most of this correlation comes from sequences that are inactive in at least one of the two cell types, where the
 difference is set by the assay background levels. Among the sequences active in both cell types the correlation
-is 0.36 (myotubes minus T cells, 184 sequences), 0.46 (myotubes minus hepatocytes, 98) and 0.47 (T cells minus
+is 0.32 (myotubes minus T cells, 184 sequences), 0.46 (myotubes minus hepatocytes, 98) and 0.49 (T cells minus
 hepatocytes, 107). A high S4 therefore shows that the background is predicted well. It does not show that the
 model resolves small cell-type preferences of active elements.
 
@@ -112,15 +115,15 @@ in the pooled setting.
 
 | Fold | Rows | Total |    S1 |    S2 |    S3 |    S4 |
 | ---: | ---: | ----: | ----: | ----: | ----: | ----: |
-|    1 |  337 | 38.52 | 14.50 |  7.43 |  0.00 | 16.60 |
-|    2 |  337 | 37.19 | 13.75 |  7.19 |  0.29 | 15.97 |
-|    3 |  338 | 39.11 | 14.31 |  6.82 |  1.36 | 16.63 |
-|    4 |  337 | 41.20 | 15.10 |  8.51 |  0.34 | 17.24 |
-|    5 |  337 | 39.17 | 14.90 |  6.74 |  0.93 | 16.60 |
+|    1 |  337 | 38.92 | 14.50 |  7.74 |  0.00 | 16.69 |
+|    2 |  337 | 38.27 | 14.04 |  7.26 |  0.33 | 16.63 |
+|    3 |  338 | 39.18 | 14.32 |  6.53 |  1.48 | 16.85 |
+|    4 |  337 | 40.98 | 14.86 |  8.55 |  0.31 | 17.26 |
+|    5 |  337 | 39.08 | 15.15 |  6.22 |  0.84 | 16.87 |
 
-The mean of the fold totals is 39.04 with a standard deviation of 1.45. It is higher than the pooled 37.55:
+The mean of the fold totals is 39.28 with a standard deviation of 1.01. It is higher than the pooled 38.05:
 the pool mixes predictions of five separately fitted models and calibration maps, which lowers the pooled ranks.
-S3 is above zero in single folds and zero in the pool. Fold results differ by about 1.5 points, so differences of
+S3 is above zero in single folds and zero in the pool. Fold results differ by about one point, so differences of
 a point or less between models are not distinguishable.
 
 ### Kernel/pool stack ablation

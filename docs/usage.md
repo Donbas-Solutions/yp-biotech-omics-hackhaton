@@ -26,7 +26,7 @@ without installing the package.
 
 | Value      | Model                                                                           | Default model file               |
 | ---------- | ------------------------------------------------------------------------------- | -------------------------------- |
-| `ensemble` | Kernel/pool stack blended with the tree heads. Needs ViennaRNA. This is the default. | `models/ires_ensemble.joblib` |
+| `ensemble` | Kernel/pool stack blended with the tree heads and the LightGBM heads. Needs ViennaRNA and LightGBM. This is the default. | `models/ires_ensemble.joblib` |
 | `base`     | Kernel/pool stack alone                                                         | `models/ires_screen.joblib`      |
 
 ## Options shared by all subcommands
@@ -61,7 +61,8 @@ python -m ires_screen train --model-type base --model models/base.joblib
 | `--no-calibration` | Skips the cross-validated calibration step of the kernel/pool stack                   |
 
 The ensemble needs the folding features of every training sequence. They are computed once (about three
-minutes) and cached. Training itself takes about three minutes on 16 cores.
+minutes) and cached. A whole training run took about 11 minutes on a laptop with the tree features cached. The window features of the
+LightGBM heads are computed in the same run.
 
 ## predict
 
@@ -96,7 +97,7 @@ python -m ires_screen -v evaluate --model-type ensemble --save-oof reports/local
 | `--save-oof PATH` | Also writes the held-out log2 predictions as `guid,fold,log2_mtubes,log2_tcell,log2_hepa`                 |
 
 `reports/local/` is git-ignored. The committed report is `reports/cv_ensemble.json`.
-The ensemble run takes about 18 minutes on 32 vCPUs and the base model about 7 minutes on 8 cores.
+The ensemble run takes about 23 minutes on 32 vCPUs and the base model about 7 minutes on 8 cores.
 
 ## File formats
 
@@ -135,7 +136,7 @@ are log2, not ratios. `scripts/check_cv.py --oof` verifies such a file against t
 
 | Path                                  | Created by                    | Notes                                                          |
 | ------------------------------------- | ----------------------------- | -------------------------------------------------------------- |
-| `models/ires_ensemble.joblib`         | `train`, `predict`            | About 35 MB. Embeds training sequences, never commit it        |
+| `models/ires_ensemble.joblib`         | `train`, `predict`            | About 36 MB. Embeds training sequences, never commit it        |
 | `models/ires_screen.joblib`           | `train --model-type base`     | The kernel/pool stack alone                                    |
 | `models/bonus_hepa.joblib`            | `python -m ires_screen.bonus` | Hepatocyte specialist                                          |
 | `models/feature_cache/`               | `train`, `evaluate`, bonus    | ViennaRNA features, keyed by sequence list                     |

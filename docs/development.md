@@ -26,10 +26,13 @@ with the `dev` and `plots` extras. `pyproject.toml` holds the lower bounds of th
 | scikit-learn    | 1.10.0         |
 | joblib          | 1.6.0          |
 | ViennaRNA       | 2.8.0          |
+| lightgbm        | 4.7.0          |
 | matplotlib      | 3.11.2         |
 
-ViennaRNA is a core dependency because the ensemble folds every sequence. Use the same environment to train and
-to predict, since a saved model is a pickle (see [ensemble](ensemble.md#operational-notes)).
+ViennaRNA is a core dependency because the ensemble folds every sequence. LightGBM needs the OpenMP runtime of the
+system: `brew install libomp` on macOS and `libgomp1` on Debian-based Linux (the Python wheels do not bring it).
+Use the same environment to train and to predict, since a saved model is a pickle (see
+[ensemble](ensemble.md#operational-notes)).
 
 ## Tests
 
@@ -40,7 +43,7 @@ python -m pytest -m "not slow"
 python -m pytest --cov
 ```
 
-* The suite has 156 tests and takes about four minutes. Three tests of the nested cross-validation of the ensemble
+* The suite has 168 tests and takes about four minutes. Three tests of the nested cross-validation of the ensemble
   carry the `slow` marker and take more than half of that time, so `-m "not slow"` gives a quick run.
 * Tests use a synthetic table from `tests/conftest.py`, so they run without organizer data and CI never sees it.
 * Tests that need the organizer table carry the `data` marker and skip themselves when the table is missing.
@@ -121,4 +124,4 @@ tests; run `pytest --cov` locally for that.
 5. The `rel_hepa` column of that file serves the [bonus](bonus.md) as well.
 
 Copy `models/ires_ensemble.joblib` next to the repository on the machine that runs the benchmark. Without it, the
-first `predict.py` run trains the model, which takes about nine minutes on a laptop.
+first `predict.py` run trains the model, which takes about eleven minutes on a laptop.

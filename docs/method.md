@@ -2,9 +2,9 @@
 
 [Українська](method.uk.md) · [Documentation index](README.md) · [Ensemble](ensemble.md) · [Validation](validation.md)
 
-The submitted model is an [ensemble](ensemble.md) of two models. This page describes the first one, the
-kernel/pool stack, and the features it reads. The tree heads, the blend and the calibration of the ensemble
-are on the [ensemble page](ensemble.md). Scores are on the [validation page](validation.md).
+The submitted model is an [ensemble](ensemble.md) of three models. This page describes the first one, the
+kernel/pool stack, and the features it reads. The tree heads, the LightGBM heads, the blends and the calibrations
+of the ensemble are on the [ensemble page](ensemble.md). Scores are on the [validation page](validation.md).
 
 ## Overview
 

@@ -130,11 +130,30 @@ Tree heads of the ensemble, see [ensemble](ensemble.md#tree-heads).
 | `rf_min_samples_leaf`  |       3 | Minimum rows per leaf                                                           |
 | `rf_max_features`      |    0.33 | Share of features tried at each split                                           |
 
+## lgbm
+
+LightGBM heads of the ensemble, see [ensemble](ensemble.md#lightgbm-heads).
+
+| Key                | Default | Meaning                                                                      |
+| ------------------ | ------: | ---------------------------------------------------------------------------- |
+| `n_seeds`          |       1 | Seeds of each head, averaged                                                 |
+| `inner_folds`      |       4 | Cluster-grouped folds that give the out-of-fold scores for the blend         |
+| `rounds`           |     400 | Boosting rounds                                                              |
+| `learning_rate`    |    0.05 | Learning rate                                                                |
+| `num_leaves`       |      15 | Leaves per tree                                                              |
+| `min_data_in_leaf` |      20 | Minimum rows per leaf                                                        |
+| `feature_fraction` |     0.3 | Share of features used by each tree                                          |
+| `bagging_fraction` |     0.8 | Share of rows used by each tree                                              |
+| `bagging_freq`     |       1 | Rows are resampled every this many rounds                                    |
+| `lambda_l2`        |     5.0 | L2 penalty                                                                   |
+| `n_jobs`           |      -1 | Processes that fit the heads in parallel, each model uses one thread         |
+
 ## ensemble
 
-| Key            | Default | Meaning                                                                        |
-| -------------- | ------: | ------------------------------------------------------------------------------ |
+| Key            | Default | Meaning                                                                           |
+| -------------- | ------: | --------------------------------------------------------------------------------- |
 | `weight_trees` |     0.5 | Weight of the tree heads in the blend of z-scored scores. The stack gets the rest |
+| `weight_lgbm`  |     0.5 | Weight of the LightGBM heads against that blend. Zero switches the heads off      |
 
 ## Environment variables
 
