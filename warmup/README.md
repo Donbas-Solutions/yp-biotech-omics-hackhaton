@@ -77,7 +77,7 @@ The shares above PV vary by cell type, at about 12% in myotubes, 18% in T cells 
 
 ## Verification and scope
 
-From the repository root, run the synthetic audit, validator and link tests with Python 3.11+.
+From the repository root, run the synthetic audit, validator and link tests with Python 3.13.
 
 ```shell
 python -m unittest discover -s tests -p "test_warmup_checks.py" -v

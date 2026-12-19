@@ -23,8 +23,8 @@ from averaging the four scores because each block is clipped separately.
 
 Use the [pinned environment](../environment.yml) and set `IRES_TRAIN_PATH` as in the
 [data guide](../data/README.md). Run from the repository root.
-The local run used Python 3.14.7 with the listed runtime package versions. The repository
-Conda environment targets Python 3.13. Retrain in the target environment before inference.
+Use Python 3.13 with the pinned package versions, and train the model in the same environment
+that runs inference: a saved model is not portable across Python or scikit-learn versions.
 
 ```shell
 python -m ires_screen.bonus train

@@ -7,12 +7,12 @@ name = "ires-screen"
 version = "0.1.0"
 description = "In-silico screening of IRES activity (relative to PV IRES) in myotubes, CD8+ T cells and hepatocytes. KSE Winter Omics Hackathon 2026, YP Biotech track."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 license = { text = "MIT" }
 authors = [{ name = "Donbas Solutions" }]
 keywords = ["IRES", "circRNA", "MPRA", "RNA", "machine-learning", "hackathon"]
 classifiers = [
-    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
 ]
 # Abstract (lower-bound) requirements live here. Exact pins live in environment.yml.
@@ -38,7 +38,7 @@ packages = ["src/ires_screen", "src/irespred"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py313"
 src = ["src", "tests", "scripts"]
 # Preserve the original source snapshot from the Warm-up stage.
 extend-exclude = ["warmup/archive/build_dataset.py", "src/irespred"]  # irespred: vendored tree-head package
