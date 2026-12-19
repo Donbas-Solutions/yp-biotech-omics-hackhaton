@@ -12,14 +12,16 @@ The [full comparison](../reports/bonus_cv.json) includes results for each fold.
 
 | Model | Average precision | Active Spearman | Active log2 RMSE | Pooled points / 9 |
 |---|---:|---:|---:|---:|
-| [Main ensemble](ensemble.md) | 0.903 | 0.515 | 0.3901 | 3.88 |
-| Default main model | 0.897 | 0.505 | 0.4048 | 3.81 |
-| Hepatocyte specialist | 0.885 | 0.484 | 0.3911 | 3.67 |
+| [Main ensemble](ensemble.md) | 0.901 | 0.517 | 0.3886 | 3.88 |
+| Default main model | 0.897 | 0.517 | 0.4024 | 3.85 |
+| Hepatocyte specialist | 0.885 | 0.484 | 0.3912 | 3.67 |
 
-These are local estimates. The main ensemble gained 0.12 points over the specialist
-on detection and 0.09 on ranking. All three pooled RMSEs exceeded the leaflet ceiling,
+These are local estimates. The main ensemble gained 0.11 points over the specialist
+on detection and 0.10 on ranking. All three pooled RMSEs exceeded the leaflet ceiling,
 so the magnitude block contributed zero points. Scoring pooled predictions can differ
 from averaging the four scores because each block is clipped separately.
+The numbers come from a run on Linux with Python 3.13 at commit `df27195`, which took about ten minutes
+on 30 cores. The report stores the configuration, package versions and a hash of the input table.
 
 ## Reproduce the specialist
 
