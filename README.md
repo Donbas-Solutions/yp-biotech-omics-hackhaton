@@ -1,0 +1,147 @@
+# ires-screen
+
+In-silico screening of **IRES activity relative to the PV IRES** in three cell types (myotubes,
+CD8+ T cells, hepatocytes), for circular-RNA design.
+KSE Winter Omics Hackathon 2026, YP Biotech / Yuria-Pharm track *"Finding New IRES Elements for
+Circular RNA"*. Team: **TEAM** (fill in).
+
+Input: a CSV with `guid,sequence`. Output: `submission_<Team>.csv` with the ratios
+`rel_mtubes, rel_tcell, rel_hepa` (finite, strictly positive; scoring is on log2).
+
+## Quick start
+
+```bash
+# 1. environment (pinned)
+conda env create -f environment.yml && conda activate ires-screen
+#    or, without conda:  make setup          (uv + .venv)
+
+# 2. data: organizer files are not redistributable and are not in this repo (see data/README.md)
+make data                                     # or: export IRES_TRAIN_PATH=/path/to/WinOmicsHack_YP_IRES_train.tsv
+
+# 3. checks
+make test                                     # unit tests (about 12 s)
+make cv                                       # cluster-grouped CV -> reports/cv_metrics.json (about 1 min)
+
+# 4. train once and predict (predict.py trains by itself when no saved model exists)
+python train.py                               # -> models/ires_screen.joblib (not tracked)
+python predict.py --input benchmark.csv --output submission_TEAM.csv
+```
+
+`python predict.py` is equivalent to `ires-screen predict`. All randomness is seeded (`seed: 42` in
+`configs/default.yaml`, `--seed` to override); training is deterministic for fixed library
+versions, which `environment.yml` pins. Training with calibration takes about 1 minute on a laptop
+(8 CPUs, no GPU); predicting a few hundred sequences takes seconds.
+
+## Results (cluster-grouped 5-fold CV on the training table)
+
+Official leaflet formulas, 75 automatic points. S3 here uses the RMSE of the constant predictor on
+*training* actives as reference; the leaflet's benchmark constants are smaller, which makes S3
+harder on the benchmark (with leaflet constants our CV S3 is 0).
+
+| model / subset | total | S1 AUPRC | S2 rho (actives) | S3 RMSE (actives) | S4 cell-type differences |
+|---|---|---|---|---|---|
+| two-level model, raw | 35.4 | 13.6 / 21 | 6.0 / 18 | 0.0 / 15 | 15.8 / 21 |
+| + common-slope calibration | **36.1** | 13.6 | 6.0 | 0.7 | 15.8 |
+| calibrated, Picornaviridae only | 32.0 | 10.9 | 6.0 | 0.6 | 14.7 |
+
+Reference points from early prototypes (scripts not part of this repo): constant predictor 0;
+ridge on k-mers about 22; spectrum-kernel ridge 23.5; gradient boosting on `[length, GC, #ATG]`
+alone 33.7 - i.e. length and composition alone already give most of the score. Full output:
+`reports/cv_metrics.json`.
+
+**Read this table with the limitations below in mind: most of the score is explained by the assay
+pool structure, not by IRES sequence features.**
+
+## Method
+
+```
+sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────────┐ level-1 experts, out-of-fold
+           ├─ pool model: expected background offsets ────────┤ (inner cluster-grouped CV)
+           └─ [length, GC, #ATG] ─────────────────────────────┤
+                                                              ▼
+                           gradient boosting, one per cell type (level 2)
+                                                              ▼
+                  common-slope affine calibration (shared slope, per-cell intercept)
+                                                              ▼
+                              log2 prediction  ->  2**x  ->  ratio
+```
+
+* **Pool model** (`models/pools.py`): the "inactive" sequences sit on about 18 discrete background
+  levels set largely by length (see `docs/eda_findings.md`, `reports/figures/pools.png`). Pools are
+  discovered by DBSCAN on training rows only (no leakage), classified from length/GC/ATG/1-3-mer
+  frequencies, and the probability-weighted pool means become features.
+* **Spectrum-kernel ridge** (`models/kernel.py`): homology-style expert (similar sequences, similar
+  activity); fixed 4^k index space so it works out of sample.
+* **Stacker** (`models/stack.py`): `HistGradientBoostingRegressor` per cell type on
+  `[basic features, level-1 outputs]`; level-1 outputs used for training are out-of-fold.
+* **Calibration** (`calibration.py`): S1, S2 and S4 are invariant to `y -> a_cell + s * y` with a
+  *common* slope `s`, S3 is not, so a grid-searched shared slope (0.15 in the reported CV) shrinks
+  the over-spread predictions towards the mean of the actives. Per-cell slopes would break S4 and
+  are not used.
+
+### Validation
+
+`StratifiedGroupKFold` grouped by identity `cluster` (the benchmark is split by cluster, so random
+splits would leak homologs), stratified by activity pattern x Picornaviridae, `shuffle=True`, fixed
+seed. The whole two-level model including the inner folds is re-fit inside every outer fold;
+calibration is fit on out-of-fold predictions. Metrics are the leaflet's S1-S4, computed on pooled
+out-of-fold predictions, plus a Picornaviridae-only report.
+
+### Descriptors strategy
+
+Current model: sequence-only descriptors (k-mer spectrum, length, GC, #ATG, pool offsets). Cell
+type enters only through separate output heads. The RNA-seq extension (GSE81965, GSE146023,
+GSE245739) is used for **interpretation** so far: UNR/CSDE1 and HNRNPA1, known PV-IRES trans-acting
+factors, are barely expressed in hepatocytes, which fits the unusual hepatocyte regime
+(`docs/eda_findings.md`). Using ITAF expression as explicit cell-type descriptors is on the roadmap
+and will only be kept if CV improves.
+
+### Augmentation strategy
+
+None in the submitted model so far: only the organizer training table is used, and no external
+sequences. Planned (see `docs/roadmap.md`): public viral homologs for MSA-based features, every
+source to be listed here with accession and how it enters training.
+
+## Limitations and failure modes
+
+1. **Assay-pool artifact.** A large part of the variance is a length-dependent staircase of
+   background levels (about 4.4 log2 units in myotubes, more than the signal of actives). The model
+   exploits it (length is a feature), and cross-validated scores are inflated relative to
+   biological IRES prediction. If the benchmark has a different pool/length mix, scores will drop.
+2. **Weak ranking among actives** (CV Spearman about 0.14 mtubes / 0.38 tcell / 0.49 hepa), so S2
+   and S3 are low; S3 on the benchmark can be near 0 because the leaflet's R_hi constants are small.
+3. **Almost all myotube/T-cell actives are Picornaviridae.** The model has little to say about
+   truly novel IRES types; unseen families fall back to background-level predictions.
+4. **Predictions are rank- and difference-calibrated, not absolute ratios.** The calibration slope
+   shrinks predictions on purpose to optimise S3; do not interpret the ratios quantitatively.
+5. **Hepatocyte ratios may be inflated by a weak PV reference** (hypothesis; see EDA).
+6. **Out-of-vocabulary input.** Sequences with ambiguous bases are handled (windows skipped);
+   sequences much shorter/longer than the training range (300-1000 nt) are extrapolation.
+7. Small data (1,686 sequences, 1,522 clusters): CV standard errors are large; differences of a
+   point or two between variants are within noise.
+
+## Repository layout
+
+```
+configs/default.yaml        all hyper-parameters (mirrors src/ires_screen/config.py; tested)
+data/                       README only; organizer data is never committed
+docs/                       eda_findings.md, roadmap.md
+models/                     trained artifacts (git-ignored: they embed training sequences)
+reports/                    cv_metrics.json and figures/ (tracked); bulky outputs ignored
+scripts/eda_figures.py      regenerates the EDA figures
+src/ires_screen/            package: data, cv, scoring, features/, models/, calibration, pipeline, cli
+tests/                      pytest (synthetic data; real-data checks skip when data is missing)
+predict.py, train.py        thin entry points (also: `ires-screen {train,predict,evaluate}`)
+environment.yml             pinned conda environment;  pyproject.toml: package metadata and tooling
+```
+
+Development: `make lint`, `make test`, `make format`; pre-commit hooks (ruff, whitespace, a guard
+that blocks organizer data and model files from being committed); GitHub Actions CI runs lint and
+tests on synthetic data only.
+
+## Data, licence and citations
+
+* Training data: organizer-provided MPRA table from YP Biotech (not redistributed here).
+* Extension RNA-seq: NCBI GEO series **GSE81965** (myotubes), **GSE146023** (hepatocytes) and
+  **GSE245739** (CD8+ T cells) via the organizers' count matrices.
+* Code: MIT (see `LICENSE`); the data are not covered by it.
