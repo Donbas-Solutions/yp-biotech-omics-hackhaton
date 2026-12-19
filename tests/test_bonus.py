@@ -5,10 +5,11 @@ import pandas as pd
 import pytest
 
 from ires_screen.bonus import main, predict, read_hepa, specialist
+from ires_screen.config import TreesConfig
+from ires_screen.cv import make_folds
 from ires_screen.scoring import bonus_score, score
-from irespred import model as trees
-from irespred.cv import make_splits
-from irespred.data import FeatureSet
+from ires_screen.trees import model as trees
+from ires_screen.trees.data import FeatureSet
 
 
 def test_read_only_hepa(tmp_path):
@@ -39,21 +40,18 @@ def test_isolated_folds(synthetic_df):
     model = specialist()
     assert model.cells == ("hepa",) and not model.use_shared
     frame = synthetic_df[["cluster"]].copy()
-    frame["active_hepa"] = synthetic_df.log2_hepa > 0
-    folds = make_splits(frame, cells=model.cells)[0]
+    y = synthetic_df[["log2_hepa"]].to_numpy()
+    folds = make_folds(y, frame.cluster.to_numpy(), 4, 42, labels=trees.strata(y))
     assert sorted(np.concatenate([te for _, te in folds])) == list(range(len(frame)))
     for tr, te in folds:
         assert set(frame.cluster.iloc[tr]).isdisjoint(frame.cluster.iloc[te])
 
 
-def test_fit_uses_only_one_target(synthetic_df, monkeypatch):
-    monkeypatch.setitem(trees.HGB_PARAMS, "max_iter", 2)
-    monkeypatch.setitem(trees.RF_PARAMS, "n_estimators", 3)
-    monkeypatch.setitem(trees.RF_PARAMS, "n_jobs", 1)
+def test_fit_uses_only_one_target(synthetic_df):
     frame = synthetic_df[["cluster", "log2_hepa"]].copy()
     frame["active_hepa"] = frame.log2_hepa > 0
     features = FeatureSet(synthetic_df.sequence.tolist(), synthetic_df[["length"]], {})
-    model = specialist().fit(frame, fs=features)
+    model = specialist(TreesConfig(hgb_max_iter=2, rf_n_estimators=3)).fit(frame, fs=features)
     assert model.heads_.cells == ("hepa",)
     assert not model.heads_.shared
     assert model.oof_log2_.shape == (len(frame), 1)

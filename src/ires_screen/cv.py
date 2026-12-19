@@ -13,7 +13,8 @@ Fold = tuple[np.ndarray, np.ndarray]
 
 def activity_pattern(Y: np.ndarray) -> np.ndarray:
     """Bit-mask of the cell types in which a sequence is active (log2 > 0; NaN counts as 0)."""
-    return ((np.asarray(Y, dtype=float) > 0) @ np.array([1, 2, 4])).astype(int)
+    Y = np.asarray(Y, dtype=float)
+    return ((Y > 0) @ (2 ** np.arange(Y.shape[1]))).astype(int)
 
 
 def stratification_labels(Y: np.ndarray, family: Sequence[str] | None = None) -> np.ndarray:
@@ -30,11 +31,17 @@ def make_folds(
     n_splits: int,
     seed: int,
     family: Sequence[str] | None = None,
+    *,
+    labels: Sequence[int] | None = None,
 ) -> list[Fold]:
-    """Folds in which no identity cluster is split between train and test."""
+    """Folds in which no identity cluster is split between train and test.
+
+    ``labels`` replaces the default stratification (activity pattern x family) when a model
+    balances its folds differently; the grouping and the splitter are the same.
+    """
     if len(np.unique(groups)) < n_splits:
         raise ValueError(f"Need at least {n_splits} distinct clusters in this training partition")
-    labels = stratification_labels(Y, family)
+    labels = stratification_labels(Y, family) if labels is None else np.asarray(labels)
     splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
     with warnings.catch_warnings():
         # Rare activity patterns can have fewer members than n_splits; that is expected.

@@ -103,6 +103,38 @@ class CalibrationConfig:
 
 
 @dataclass(frozen=True)
+class TreesConfig:
+    """Tree heads on composition, motif and ViennaRNA structure features (second ensemble member).
+
+    Per cell type, gradient boosting and random forests are fitted on the full log2 range ("full")
+    and on log2 clipped at ``clip_low`` ("clip"); heads are z-scored with out-of-fold statistics
+    and averaged inside each group with the group weights below.
+    """
+
+    n_seeds: int = 3
+    inner_folds: int = 4
+    clip_low: float = -1.0
+    weight_full: float = 0.5
+    weight_clip: float = 0.5
+    hgb_max_iter: int = 200
+    hgb_learning_rate: float = 0.04
+    hgb_max_depth: int = 6
+    hgb_min_samples_leaf: int = 10
+    hgb_l2_regularization: float = 2.0
+    hgb_max_features: float = 0.5
+    rf_n_estimators: int = 300
+    rf_min_samples_leaf: int = 3
+    rf_max_features: float = 0.33
+
+
+@dataclass(frozen=True)
+class EnsembleConfig:
+    """Blend of the kernel/pool stack and the tree heads."""
+
+    weight_trees: float = 0.5  # weight of the tree heads in the z-score blend
+
+
+@dataclass(frozen=True)
 class Config:
     seed: int = DEFAULT_SEED
     data: DataConfig = field(default_factory=DataConfig)
@@ -112,6 +144,8 @@ class Config:
     stack: StackConfig = field(default_factory=StackConfig)
     active: ActiveHeadConfig = field(default_factory=ActiveHeadConfig)
     calibration: CalibrationConfig = field(default_factory=CalibrationConfig)
+    trees: TreesConfig = field(default_factory=TreesConfig)
+    ensemble: EnsembleConfig = field(default_factory=EnsembleConfig)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Config:

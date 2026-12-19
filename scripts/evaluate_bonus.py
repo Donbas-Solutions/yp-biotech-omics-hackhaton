@@ -13,12 +13,13 @@ from joblib import Parallel, delayed, parallel_config
 from ires_screen.bonus import read_hepa, specialist
 from ires_screen.config import load_config
 from ires_screen.constants import DEFAULT_SEED
+from ires_screen.cv import make_folds
 from ires_screen.data import read_train
 from ires_screen.ensemble import DEFAULT_CACHE, EnsemblePipeline
 from ires_screen.paths import train_path
 from ires_screen.scoring import bonus_score
-from irespred.cv import make_splits
-from irespred.data import cached_features
+from ires_screen.trees.data import cached_features
+from ires_screen.trees.model import strata
 
 
 def compare_fold(index, tr, te, hepa, main, features, positions):
@@ -51,7 +52,8 @@ def main():
     if args.output and args.output.resolve() == path.resolve():
         ap.error("Refusing to overwrite training data")
     hepa = read_hepa(path)
-    splits = make_splits(hepa, n_splits=4, seed=DEFAULT_SEED, cells=("hepa",))[0]
+    y_hepa = hepa[["log2_hepa"]].to_numpy()
+    splits = make_folds(y_hepa, hepa.cluster.to_numpy(), 4, DEFAULT_SEED, labels=strata(y_hepa))
     general = read_train(path)
     positions = general.set_index("guid").index.get_indexer(hepa.guid)
     if (positions < 0).any() or general.sequence.iloc[positions].tolist() != hepa.sequence.tolist():

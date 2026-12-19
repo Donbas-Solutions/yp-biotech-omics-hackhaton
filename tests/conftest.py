@@ -15,6 +15,7 @@ from ires_screen.config import (
     KernelConfig,
     PoolConfig,
     StackConfig,
+    TreesConfig,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -81,6 +82,7 @@ def small_config() -> Config:
         pools=PoolConfig(max_iter=30, min_pool_size=5),
         stack=StackConfig(max_iter=40, learning_rate=0.1, min_samples_leaf=5),
         calibration=CalibrationConfig(enabled=True),
+        trees=TreesConfig(n_seeds=1, inner_folds=3, hgb_max_iter=20, rf_n_estimators=20),
     )
 
 

@@ -49,3 +49,22 @@ active:              # kernel expert trained on true actives only, blended with 
 calibration:         # common slope preserves ranks within a fold. S3 can change.
   enabled: true
   slope_grid: [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0]
+
+trees:               # tree heads on composition, motif and ViennaRNA structure features
+  n_seeds: 3
+  inner_folds: 4
+  clip_low: -1.0            # log2 floor of the "clip" heads
+  weight_full: 0.5          # weights of the full-range and clipped head groups
+  weight_clip: 0.5
+  hgb_max_iter: 200
+  hgb_learning_rate: 0.04
+  hgb_max_depth: 6
+  hgb_min_samples_leaf: 10
+  hgb_l2_regularization: 2.0
+  hgb_max_features: 0.5
+  rf_n_estimators: 300
+  rf_min_samples_leaf: 3
+  rf_max_features: 0.33
+
+ensemble:            # the submitted model: kernel/pool stack blended with the tree heads
+  weight_trees: 0.5

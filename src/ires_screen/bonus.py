@@ -9,12 +9,13 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
+from ires_screen.config import TreesConfig
 from ires_screen.constants import DEFAULT_SEED, SUBMISSION_COLS
 from ires_screen.csv_contract import INPUT_COLS, read_rows
 from ires_screen.data import normalize_sequence
 from ires_screen.ensemble import DEFAULT_CACHE
 from ires_screen.paths import REPO_ROOT, train_path
-from irespred.model import IRESModel
+from ires_screen.trees.model import IRESModel
 
 DEFAULT_MODEL = REPO_ROOT / "models" / "bonus_hepa.joblib"
 BONUS_COLS = (*INPUT_COLS, "rel_hepa")
@@ -46,8 +47,8 @@ def read_hepa(path: Path) -> pd.DataFrame:
     return frame
 
 
-def specialist() -> IRESModel:
-    return IRESModel(seed=DEFAULT_SEED, cells=("hepa",), use_shared=False)
+def specialist(config: TreesConfig | None = None) -> IRESModel:
+    return IRESModel(seed=DEFAULT_SEED, cells=("hepa",), use_shared=False, config=config)
 
 
 def predict(model: IRESModel, source: Path, output: Path, main_csv: Path | None = None) -> int:
