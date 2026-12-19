@@ -1,5 +1,7 @@
 # Data
 
+[Українська версія](README.uk.md)
+
 Nothing in this directory except this file and `raw/.gitkeep` is tracked by git.
 The organizers' data may not be redistributed without their permission, so we never commit it
 (`.gitignore` and a pre-commit hook enforce this).

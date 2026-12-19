@@ -1,5 +1,7 @@
 # EDA findings
 
+[Українська версія](eda_findings.uk.md)
+
 Numbers come from the organizer training table (1,686 sequences) unless stated otherwise.
 Figures: `reports/figures/` (regenerate with `python scripts/eda_figures.py`).
 
@@ -35,9 +37,21 @@ Why it matters for the score:
   about 90 % of the variance of the mtubes-tcell difference comes from them. Getting the pool right
   is the main lever for S4 and a large part of S1.
 * A pool classifier on length + GC + ATG count + 1-3-mer frequencies reaches 73 % top-1 and 86 %
-  top-2 accuracy. **Without length it reaches only 31.5 %.**
+  top-2 accuracy (cluster-grouped CV on pool members). **Without length it reaches only 31.5 %.**
+* Length alone is not enough (51 % top-1): some pools are narrow length windows, others are
+  *sub-libraries spread over all lengths* (300-1000 nt) or family-specific (Picornaviridae /
+  Flaviviridae pools). Adding **neighbour votes** (pool labels of the most similar training
+  sequences: 6-mer cosine similarity to the power 10, own cluster excluded) lifts top-1 to
+  **79.5 %**, and the Spearman correlation between predicted and true mtubes-tcell difference on
+  pool members from 0.60 to 0.71. Sequence ends (prefix / suffix k-mers) do not identify pools (no
+  adapters), and other k, other powers and a length-aware kernel did not help further.
+* **Robustness finding.** Multiclass gradient boosting without L2 regularisation collapsed (one class
+  predicted for everything, training accuracy 0.22) in 1 of 15 CV folds with the original features
+  and in 3 of 15 with sharper neighbour votes. `PoolConfig.l2_regularization = 1.0` removes it (0 of
+  15), and `PoolModel` retries with stronger regularisation and warns if a fit ever looks collapsed.
 * Prototype oracle: giving the two-level model the *true* pool means raises the cross-validated score
-  from about 35.8 to 40.3 (S4 15.8 -> 19.3). That is the ceiling of "better pool classification".
+  from about 35.8 to 40.3 (S4 15.8 -> 19.3). That is the ceiling of "better pool classification";
+  the upgraded classifier recovered about one point of it in the repo CV (36.1 -> 37.2 calibrated).
 
 Honest reading: a good part of the score is not IRES biology. Reports therefore include a
 Picornaviridae-only block (`all_*` vs `picornaviridae_calibrated` in `reports/cv_metrics.json`).
@@ -65,9 +79,9 @@ That block removes the between-family artifact, not the within-family pool struc
 |---|---|
 | background levels depend on length/pool | explicit pool module; length is kept as a feature and **disclosed** |
 | S1, S2 invariant to monotone per-cell transforms; S4 invariant to a *common* positive slope | calibrate with one shared slope and per-cell intercepts (`calibration.py`) |
-| S3 (RMSE on true actives) is hurt by over-spread predictions | shrink with the common slope (grid-searched; 0.15 in the final CV, 0.2-0.3 in prototypes); worth about +0.7-0.9 points |
-| within-active ranking is hard (Spearman about 0.14 / 0.38 / 0.49 in CV) | S2 and S3 stay low; this is where an IRES-signal model must add value |
-| mtubes AUPRC 0.50 vs prevalence 0.12 | detecting actives in myotubes is the weakest block |
+| S3 (RMSE on true actives) is hurt by over-spread predictions | shrink with the common slope (grid-searched; 0.20 in the final CV); worth about +0.9 points |
+| within-active ranking is hard (Spearman about 0.15 / 0.37 / 0.51 in CV) | S2 and S3 stay low; this is where an IRES-signal model must add value |
+| mtubes AUPRC 0.52 vs prevalence 0.12 | detecting actives in myotubes is the weakest block |
 
 ## 5. Questions for the organizers (mentor session)
 

@@ -1,8 +1,10 @@
 # Roadmap
 
+[Українська версія](roadmap.uk.md)
+
 Deadlines: **Sun 2026-12-20 11:00 repo freeze** (last commit timestamp counts), then about 45 minutes
 to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute runs on Google Colab
-(GPU for language-model embeddings); everything else runs locally in about a minute.
+(GPU for language-model embeddings); everything else runs locally in about two minutes.
 
 ## Done
 
@@ -10,14 +12,20 @@ to run the pipeline on the benchmark; **submission due 11:45**. Heavy compute ru
 * [x] Cluster-grouped, activity-stratified CV that mirrors the benchmark split.
 * [x] Two-level model: spectrum-kernel ridge + pool model -> gradient boosting per cell type.
 * [x] Common-slope calibration (keeps S1/S2/S4, improves S3).
-* [x] CLI, `predict.py`, tests (synthetic + real-data checks), CI, pinned `environment.yml`.
+* [x] CLI, `predict.py`, tests (synthetic + real-data checks), CI, pinned `environment.yml`
+      (also validated from scratch with micromamba: same tests, bit-identical CV).
 * [x] EDA: pool artifact, hepatocyte regime, RNA-seq narrative (`docs/eda_findings.md`).
+* [x] Pool classifier upgrade: neighbour votes + L2 regularisation + collapse guard
+      (pool top-1 73 % -> 79.5 %; CV 36.1 -> 37.2 calibrated).
 
 ## Next (in order of expected score gain per hour)
 
-1. **Pool classifier 73 % -> 85-90 %** (S4 +, S1 +; oracle ceiling is about +4.5 points).
-   Ideas: exact-length one-hot and length-boundary features, 5'/3' end motifs (adapters?),
-   family sub-library signal, a classifier per length window.
+1. **Pool classifier, remaining headroom about 3 points** (true pool means would give about +4.5 in
+   the prototype; the upgrade above recovered about one point).
+   Tested without gain: other k-mer sizes and vote powers, a length-aware kernel, sequence-end
+   motifs. Still open: ask the organizers what defines a pool (a rule would beat any classifier),
+   pass a pool-confidence feature (entropy / max probability) to the stacker, hierarchical
+   "sub-library -> length window" classification.
 2. **IRES-signal model for Picornaviridae** (S1 mtubes, S2, S3 are limited here).
    * alignment features: identity to the nearest training actives / to PV IRES (MSA of homologs);
    * secondary structure (ViennaRNA: MFE, ensemble diversity, domain-level features);
