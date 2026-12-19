@@ -18,7 +18,7 @@ dependencies:
       - threadpoolctl==3.8.0
       - pyyaml==6.0.5
       - ViennaRNA==2.8.0
-      # figures (scripts/eda_figures.py)
+      # figures (scripts/figures.py)
       - matplotlib==3.11.2
       # development
       - pytest==9.2.0
