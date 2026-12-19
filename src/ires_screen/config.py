@@ -127,10 +127,33 @@ class TreesConfig:
 
 
 @dataclass(frozen=True)
-class EnsembleConfig:
-    """Blend of the kernel/pool stack and the tree heads."""
+class LgbmConfig:
+    """LightGBM heads on k-mer, motif and windowed folding features (third ensemble member).
 
-    weight_trees: float = 0.5  # weight of the tree heads in the z-score blend
+    One regressor per cell type, fitted on the measured rows with the plain squared loss.
+    ``inner_folds`` sets the grouped cross-validation that gives out-of-fold scores for the
+    blend statistics and the output calibration.
+    """
+
+    n_seeds: int = 1
+    inner_folds: int = 4
+    rounds: int = 400
+    learning_rate: float = 0.05
+    num_leaves: int = 15
+    min_data_in_leaf: int = 20
+    feature_fraction: float = 0.3
+    bagging_fraction: float = 0.8
+    bagging_freq: int = 1
+    lambda_l2: float = 5.0
+    n_jobs: int = -1
+
+
+@dataclass(frozen=True)
+class EnsembleConfig:
+    """Blend of the kernel/pool stack, the tree heads and the LightGBM heads."""
+
+    weight_trees: float = 0.5  # weight of the tree heads against the kernel/pool stack
+    weight_lgbm: float = 0.5  # weight of the LightGBM heads against that blend, 0 switches them off
 
 
 @dataclass(frozen=True)
@@ -144,6 +167,7 @@ class Config:
     active: ActiveHeadConfig = field(default_factory=ActiveHeadConfig)
     calibration: CalibrationConfig = field(default_factory=CalibrationConfig)
     trees: TreesConfig = field(default_factory=TreesConfig)
+    lgbm: LgbmConfig = field(default_factory=LgbmConfig)
     ensemble: EnsembleConfig = field(default_factory=EnsembleConfig)
 
     @classmethod

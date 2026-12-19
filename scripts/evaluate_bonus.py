@@ -18,7 +18,7 @@ from ires_screen.config import load_config
 from ires_screen.constants import DEFAULT_SEED
 from ires_screen.cv import make_folds
 from ires_screen.data import read_train
-from ires_screen.ensemble import DEFAULT_CACHE, EnsemblePipeline
+from ires_screen.ensemble import DEFAULT_CACHE, EnsemblePipeline, attach_lgbm_features
 from ires_screen.paths import train_path
 from ires_screen.scoring import bonus_score
 from ires_screen.trees.data import cached_features
@@ -64,7 +64,9 @@ def main():
     positions = general.set_index("guid").index.get_indexer(hepa.guid)
     if (positions < 0).any() or general.sequence.iloc[positions].tolist() != hepa.sequence.tolist():
         raise ValueError("Cannot align training tables")
-    features = cached_features(general.sequence.tolist(), DEFAULT_CACHE, ks=(1,))
+    features = attach_lgbm_features(
+        cached_features(general.sequence.tolist(), DEFAULT_CACHE, ks=(1,)), DEFAULT_CACHE
+    )
     with parallel_config(backend="loky", inner_max_num_threads=1):
         results = Parallel(n_jobs=args.jobs)(
             delayed(compare_fold)(i, tr, te, hepa, general, features, positions)

@@ -23,7 +23,8 @@ dependencies = [
     "scikit-learn>=1.5",
     "joblib>=1.4",
     "pyyaml>=6.0",
-    "ViennaRNA>=2.7",  # RNA folding features of the tree heads (the default model)
+    "ViennaRNA>=2.7",  # RNA folding features of the tree and LightGBM heads (the default model)
+    "lightgbm>=4.6",  # LightGBM heads, the third member of the default model
 ]
 
 [project.optional-dependencies]

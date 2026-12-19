@@ -65,5 +65,19 @@ trees:               # tree heads on composition, motif and ViennaRNA structure 
   rf_min_samples_leaf: 3
   rf_max_features: 0.33
 
-ensemble:            # the submitted model: kernel/pool stack blended with the tree heads
-  weight_trees: 0.5
+lgbm:                # LightGBM heads on k-mer, motif and windowed folding features
+  n_seeds: 1
+  inner_folds: 4            # grouped folds that give out-of-fold scores for the blend
+  rounds: 400
+  learning_rate: 0.05
+  num_leaves: 15
+  min_data_in_leaf: 20
+  feature_fraction: 0.3
+  bagging_fraction: 0.8
+  bagging_freq: 1
+  lambda_l2: 5.0
+  n_jobs: -1
+
+ensemble:            # the submitted model: kernel/pool stack, tree heads and LightGBM heads
+  weight_trees: 0.5         # tree heads against the kernel/pool stack
+  weight_lgbm: 0.5          # LightGBM heads against that blend, 0 switches them off

@@ -13,6 +13,7 @@ from ires_screen.config import (
     Config,
     CVConfig,
     KernelConfig,
+    LgbmConfig,
     PoolConfig,
     StackConfig,
     TreesConfig,
@@ -83,6 +84,7 @@ def small_config() -> Config:
         stack=StackConfig(max_iter=40, learning_rate=0.1, min_samples_leaf=5),
         calibration=CalibrationConfig(enabled=True),
         trees=TreesConfig(n_seeds=1, inner_folds=3, hgb_max_iter=20, rf_n_estimators=20),
+        lgbm=LgbmConfig(inner_folds=3, rounds=15, min_data_in_leaf=5, n_jobs=1),
     )
 
 
