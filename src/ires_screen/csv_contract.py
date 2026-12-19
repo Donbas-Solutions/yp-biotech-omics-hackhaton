@@ -30,7 +30,9 @@ def _input_layout(first_line: str, preferred: str) -> tuple[str, int, int, int] 
     return None
 
 
-def read_rows(path: Path, *, reference: bool) -> Iterator[list[str]]:
+def read_rows(
+    path: Path, *, reference: bool, columns: tuple[str, ...] = SUBMISSION_COLS
+) -> Iterator[list[str]]:
     """Read keys literally (including leading zeroes and NA), checking every row.
 
     Outputs must match the submission header exactly. Inputs (``reference=True``) are read by
@@ -54,10 +56,10 @@ def read_rows(path: Path, *, reference: bool) -> Iterator[list[str]]:
                 reader = csv.reader(stream, delimiter=",", strict=True)
                 offset = 0
                 header = tuple(next(reader, ()))
-                if header != SUBMISSION_COLS:
+                if header != columns:
                     raise ValueError(
                         f"{path}: missing required columns or bad order, "
-                        f"expected {','.join(SUBMISSION_COLS)}"
+                        f"expected {','.join(columns)}"
                     )
                 i_guid, i_seq, width = 0, 1, len(header)
             for row in reader:
@@ -75,7 +77,7 @@ def read_rows(path: Path, *, reference: bool) -> Iterator[list[str]]:
                     raise ValueError(f"{location}: duplicated guid")
                 seen.add(guid)
                 if not reference:
-                    for index, field in enumerate(SUBMISSION_COLS[2:], start=2):
+                    for index, field in enumerate(columns[2:], start=2):
                         value = row[index]
                         try:
                             number = float(value)

@@ -113,6 +113,33 @@ def constant_baseline_rmse(y_true: np.ndarray) -> dict[str, float]:
     return out
 
 
+def bonus_score(y: np.ndarray, pred: np.ndarray) -> dict[str, float]:
+    """Hepatocyte log2 metrics with three points per block and leaflet thresholds."""
+    y, pred = np.asarray(y, dtype=float), np.asarray(pred, dtype=float)
+    if y.ndim != 1 or y.shape != pred.shape or not np.isfinite([y, pred]).all():
+        raise ValueError("Expected aligned finite vectors for the bonus score")
+    active = y > 0
+    if not active.any() or active.all():
+        raise ValueError("Both active and inactive records are needed for a bonus score")
+    pi = float(active.mean())
+    ap = float(average_precision_score(active, pred))
+    rho = safe_spearman(pred[active], y[active])
+    rmse = float(np.sqrt(np.mean((pred[active] - y[active]) ** 2)))
+    hi = R_HI["hepa"]
+    s1 = 3 * _clip01((ap - pi) / (1 - pi))
+    s2 = 3 * _clip01(rho)
+    s3 = 3 * _clip01((hi - rmse) / (hi - R_LO))
+    return {
+        "auprc": ap,
+        "rho_active": rho,
+        "rmse_active": rmse,
+        "S1": s1,
+        "S2": s2,
+        "S3": s3,
+        "total": s1 + s2 + s3,
+    }
+
+
 def score(
     y_true: np.ndarray, y_pred: np.ndarray, r_hi: dict[str, float] | None = None
 ) -> ScoreReport:

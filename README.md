@@ -33,6 +33,12 @@ python scripts/check_submission.py submission_Donbas_Solutions.csv --reference b
 On the first run, `predict.py` trains automatically. Subsequent runs reuse `models/ires_screen.joblib`.
 Pass `--retrain` after changing the training data or settings. Keep data, models and submissions local.
 
+## Hepatocyte bonus
+
+The [bonus guide](docs/bonus.md) covers the separate hepatocyte model, the paired comparison
+with the main models and CSV export. With the environment and training path set as above, run
+`python -m ires_screen.bonus train`. The specialist reads only `rel_hepa` as its label.
+
 ## Local validation
 
 The model and its calibrator are fitted without the held-out clusters in each of five folds.
