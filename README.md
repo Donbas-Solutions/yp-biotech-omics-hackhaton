@@ -35,9 +35,11 @@ Pass `--retrain` after changing the training data or settings. Keep data, models
 
 ## Local validation
 
-The current version holds out complete clusters from both fitting and calibration in five folds.
-**36.33/75** is the earlier score with pooled calibration. The splits differed. A full score for the
-new validation protocol and the hidden benchmark score are pending.
+The model and its calibrator are fitted without the held-out clusters in each of five folds.
+**36.29/75** with the official thresholds (seed 42; 36.61 with seed 7). The same protocol gives
+35.74 and 35.73 without the element descriptors and the actives-only head. The fold spread is
+about 1.5 points, and the hidden benchmark score is unknown. The earlier **36.33/75** used
+pooled calibration and a different split, so it is not comparable.
 
 [Historical CV report](reports/cv_metrics.json) · [Exploratory analysis](docs/eda_findings.md) · [CSV checks (Ukrainian)](docs/SUBMISSION.md) · [Team checklist (Ukrainian)](docs/MANUAL.md) · [Slides (Ukrainian, open locally)](docs/presentation.uk.html)
 

@@ -7,9 +7,12 @@
 ```
 sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────────┐ level-1 experts, out-of-fold
            ├─ pool model: expected background offsets ────────┤ (inner cluster-grouped CV)
+           │    (basic, k-mer and 63 element descriptors)     │
            └─ [length, GC, #ATG] ─────────────────────────────┤
                                                               ▼
                            gradient boosting, one per cell type (level 2)
+                                                              ▼
+       blend with a kernel model trained on true actives only (small weight, chosen out-of-fold)
                                                               ▼
                   common-slope affine calibration (shared slope, per-cell intercept)
                                                               ▼
@@ -20,9 +23,17 @@ sequence ──┬─ spectrum-kernel ridge (6-mers, cos^3) ──────�
   The [plot](../reports/figures/pools.png) shows about 18 levels. DBSCAN identifies them on the
   training portion of each split. Neighbour votes exclude each training row's own cluster.
   Grouped validation gave 79.5% pool classification accuracy with neighbour votes and 73% without.
+* The pool classifier also sees 63 [element descriptors](../src/ires_screen/features/motif.py):
+  length-window flags, AUG position and Kozak context, longest pyrimidine/C/A runs, the best
+  20-nt pyrimidine window, ITAF-type motif densities and composition of the first and last 100 nt.
 * [Kernel ridge regression](../src/ires_screen/models/kernel.py) estimates sequence similarity.
 * The [second level](../src/ires_screen/models/stack.py) combines basic features and first-level
   predictions using a separate `HistGradientBoostingRegressor` per cell type.
+* The [actives-only head](../src/ires_screen/models/active.py) is kernel ridge trained on rows with
+  log2 activity above zero. One regressor over all rows is dominated by the spread of inactive
+  sequences and says little about the order within actives (S2, S3). The
+  [blend](../src/ires_screen/fusion.py) weight comes from a small grid and is chosen on
+  out-of-fold predictions of the training partition. It must beat weight zero by 0.1 points.
 * [Calibration](../src/ires_screen/calibration.py) preserves S1, S2 and S4 ranks within a
   single fold. Separate calibration maps can change pooled ranks across folds.
 
@@ -65,9 +76,33 @@ old predictions from a different split.
 
 ### Descriptors and augmentation
 
-The model uses sequence descriptors and estimated background offsets, with a separate regressor
-for each cell type. The RNA-seq matrices inform interpretation only. Training uses the organizer
-table without augmentation. Additional Warm-up records do not enter the model.
+The model uses sequence descriptors (basic, k-mer and 63 element descriptors computed from the
+sequence itself) and estimated background offsets, with a separate regressor for each cell type.
+The RNA-seq matrices (GEO GSE81965 myotubes, GSE146023 hepatocytes, GSE245739 CD8+ T cells) do
+not enter the model. With three cell types a cell descriptor takes only three distinct values,
+and the separate regressors already capture cell-specific effects. Training uses the organizer
+table without augmentation. IRESite, Rfam and the Warm-up records do not enter the model,
+because they have no measurements relative to PV in these three cell types.
+
+## Current results
+
+The `nested_cluster_v2` protocol, official S3 thresholds, pooled held-out predictions.
+The base model is the previous version without the element descriptors and the actives-only head.
+
+| Seed | Version | Total | S1 / 21 | S2 / 18 | S3 / 15 | S4 / 21 | Fold mean (SD) |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 42 | base | 35.74 | 13.86 | 5.99 | 0.00 | 15.90 | 37.05 (1.61) |
+| 42 | element descriptors only | 36.16 | 13.85 | 6.29 | 0.00 | 16.02 | 37.60 (1.91) |
+| 42 | actives-only head only | 36.18 | 13.79 | 6.52 | 0.00 | 15.88 | 37.34 (1.45) |
+| 42 | **both (current)** | **36.29** | 13.79 | 6.56 | 0.00 | 15.94 | 37.58 (1.82) |
+| 7 | base | 35.73 | 13.82 | 6.51 | 0.00 | 15.39 | 37.30 (1.34) |
+| 7 | both (current) | 36.61 | 13.83 | 7.31 | 0.00 | 15.47 | 37.83 (1.37) |
+
+The two changes add about 0.5 to 0.9 points, almost all of it in S2. Picornaviridae only: 32.52.
+The fold spread is about 1.5, so a gain of one point is within noise. Specialised level-2 heads
+for classification (S1) and extra kernel scales (k = 4, 5, 7, 8) did not help in separate tests.
+The blend weight chosen inside each outer training partition ranged from 0 to 0.1.
+Reproduce with `make cv`; the run takes about 7 minutes on 8 cores.
 
 ## Earlier results before nested calibration
 
@@ -111,7 +146,7 @@ python -m ires_screen -v evaluate --report reports/local/cv_metrics.json
 
 1. Assay background varies with length and pool. In myotubes the span is about 4.4 log₂ units.
    A different mix of pools or lengths could reduce accuracy.
-2. Spearman correlations among active rows are 0.15 in myotubes, 0.37 in T cells and 0.51
+2. Spearman correlations among active rows are 0.18 in myotubes, 0.41 in T cells and 0.51
    in hepatocytes. Ranking within this group remains difficult.
 3. Almost all active myotube and T-cell records belong to Picornaviridae.
    Performance on other families remains uncertain.
