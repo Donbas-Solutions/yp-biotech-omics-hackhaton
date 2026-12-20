@@ -138,7 +138,7 @@ python -m ires_screen -v evaluate --model-type ensemble --save-oof reports/local
 
 | Шлях                                  | Створює                       | Примітки                                                       |
 | ------------------------------------- | ----------------------------- | -------------------------------------------------------------- |
-| `models/ires_ensemble.joblib`         | `train`, `predict`            | Близько 36 MB. Містить тренувальні послідовності, ніколи не додавайте його в git |
+| `models/ires_ensemble.joblib`         | `train`, `predict`            | Близько 36 MB. Фінальна модель, закомічена навмисно |
 | `models/ires_screen.joblib`           | `train --model-type base`     | Лише стек ядра та пулів                                        |
 | `models/bonus_hepa.joblib`            | `python -m ires_screen.bonus` | Спеціалізована модель для гепатоцитів                          |
 | `models/feature_cache/`               | `train`, `evaluate`, bonus    | Ознаки ViennaRNA, ключем є список послідовностей               |

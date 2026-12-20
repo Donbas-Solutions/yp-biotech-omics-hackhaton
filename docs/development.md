@@ -76,7 +76,7 @@ with `--fix`, ruff format, and the repository guard.
 
 [`scripts/check_repository.py`](../scripts/check_repository.py) fails when a tracked path matches an ignore rule of
 `.gitignore`, even if the file was force-added. The rules cover organizer tables and sequence files (`*.tsv`,
-`*.csv`, `*.fasta`, archives, `data/raw/`), trained models (`/models/*`, `*.joblib`, `*.pkl`) and generated
+`*.csv`, `*.fasta`, archives, `data/raw/`), trained models (`/models/*`, `*.joblib`, `*.pkl`, except the final `models/ires_ensemble.joblib`) and generated
 output (`reports/local/`).
 
 ```shell
@@ -85,7 +85,7 @@ python scripts/check_repository.py --history  # every commit reachable from HEAD
 ```
 
 The reasons are that the organizers' data may not be redistributed without their permission and that models
-embed training sequences. CI runs the guard with `--history` on a full checkout. Two tables are the exceptions
+are derived from the training table. CI runs the guard with `--history` on a full checkout. Two tables are the exceptions
 and carry `!` rules: `warmup/composition.csv` and `warmup/feature_stats.csv`, which hold aggregates.
 
 ## Continuous integration
@@ -113,7 +113,7 @@ tests; run `pytest --cov` locally for that.
 * Every number in the documentation comes from `reports/cv_ensemble.json` or from a command printed next to it.
 * Figures are drawn by `scripts/figures.py` into `docs/assets/` in a light and a dark variant. The script
   rescores the held-out predictions before drawing and stops if they do not reproduce the committed report.
-* Organizer data, trained models and submissions are never committed.
+* Organizer data, other trained models and submissions are never committed. The final ensemble is the exception.
 
 ## Preparing a submission
 
@@ -123,5 +123,4 @@ tests; run `pytest --cov` locally for that.
 4. Check the result against the input: `python scripts/check_submission.py submission_Donbas_Solutions.csv --reference benchmark.csv`.
 5. The `rel_hepa` column of that file serves the [bonus](bonus.md) as well.
 
-Copy `models/ires_ensemble.joblib` next to the repository on the machine that runs the benchmark. Without it, the
-first `predict.py` run trains the model, which takes about eleven minutes on a laptop.
+The final `models/ires_ensemble.joblib` is part of the repository, so `predict.py` needs no training on the machine that runs the benchmark. If the file is missing, the first run trains the model, which takes about eleven minutes on a laptop.

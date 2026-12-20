@@ -136,7 +136,7 @@ are log2, not ratios. `scripts/check_cv.py --oof` verifies such a file against t
 
 | Path                                  | Created by                    | Notes                                                          |
 | ------------------------------------- | ----------------------------- | -------------------------------------------------------------- |
-| `models/ires_ensemble.joblib`         | `train`, `predict`            | About 36 MB. Embeds training sequences, never commit it        |
+| `models/ires_ensemble.joblib`         | `train`, `predict`            | About 36 MB. The final model, committed on purpose        |
 | `models/ires_screen.joblib`           | `train --model-type base`     | The kernel/pool stack alone                                    |
 | `models/bonus_hepa.joblib`            | `python -m ires_screen.bonus` | Hepatocyte specialist                                          |
 | `models/feature_cache/`               | `train`, `evaluate`, bonus    | ViennaRNA features, keyed by sequence list                     |

@@ -37,7 +37,7 @@ in myotubes, CD8+ T cells and hepatocytes.
 | **Assay background model**     | Inactive sequences sit on about 18 discrete activity levels that depend mostly on length. The kernel/pool stack predicts the level explicitly.                     |
 | **RNA structure features**     | The tree heads use ViennaRNA minimum free energy, partition function, base-pair probabilities and helix and loop statistics next to composition and motif counts. |
 | **Validation like the test**   | Nested cross-validation over identity clusters, the official formulas and thresholds, and a fixed split whose hash is stored in every report.                      |
-| **Guarded submission**         | `scripts/check_submission.py` checks the CSV contract. A repository guard refuses organizer data and trained models in any commit.                                 |
+| **Guarded submission**         | `scripts/check_submission.py` checks the CSV contract. A repository guard refuses organizer data and trained models in any commit, except the final ensemble.                               |
 | **Hepatocyte bonus**           | The main model's `rel_hepa` column is the bonus submission. A separate specialist model was compared and scored lower.                                             |
 
 ## Results
@@ -156,7 +156,7 @@ The organizer data is not part of this repository. See the [data guide](data/REA
 ├── reports/                cross-validation reports (cv_ensemble.json is the current one)
 ├── docs/                   documentation and figures; Ukrainian twins end in .uk.md
 ├── data/                   data guide; raw/ holds the organizer table and is git-ignored
-├── models/                 trained models and the folding cache, git-ignored
+├── models/                 the final trained ensemble (tracked) and the folding cache (git-ignored)
 ├── warmup/                 deliverables of the Warm-up stage
 ├── train.py, predict.py    entry points equal to `ires-screen train` and `ires-screen predict`
 ├── environment.yml         pinned environment
@@ -185,8 +185,7 @@ python scripts/check_submission.py submission_Donbas_Solutions.csv --reference b
 | `python predict.py`              | submission CSV with positive ratios  | about 2 minutes for 430 sequences        |
 | `python -m ires_screen evaluate` | `reports/local/cv_ensemble.json`     | about 23 minutes on 32 vCPUs             |
 
-`predict.py` trains the model first when `models/ires_ensemble.joblib` is missing. A trained model can be
-copied to another machine that uses the same pinned environment.
+The final trained ensemble `models/ires_ensemble.joblib` is committed, so `predict.py` runs at once without training. It trains the model first only when the file is missing or `--retrain` is given. The file needs the pinned environment.
 
 <details>
 <summary><b>All commands</b></summary>
@@ -254,8 +253,8 @@ A `.joblib` model is a pickle. It depends on the Python and library versions in 
 class paths `ires_screen.ensemble.EnsemblePipeline`, `ires_screen.trees.model.IRESModel` and
 `ires_screen.lgbm.model.LgbmModel`. Train the model
 in the environment that runs inference and load only models you trained yourself. A model trained on Linux
-and loaded on macOS with the same pins predicted within 0.006 log2 of the native model. Models embed training
-sequences, so they are git-ignored and the repository guard blocks them.
+and loaded on macOS with the same pins predicted within 0.006 log2 of the native model. Models are derived from the organizer training table, so
+the guard blocks every model except the final ensemble.
 
 </details>
 
