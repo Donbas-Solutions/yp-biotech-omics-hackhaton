@@ -22,7 +22,6 @@ Circular RNA* на KSE Winter Omics Hackathon 2026.
 
 | Шлях                                             | Зміст                                                   |
 | ------------------------------------------------ | ------------------------------------------------------- |
-| [internal/roadmap.uk.md](internal/roadmap.uk.md) | План команди, відкриті ідеї та питання до організаторів |
 | [../data/README.uk.md](../data/README.uk.md)     | Куди класти дані організаторів і які стовпці читає код  |
 | [../warmup/README.uk.md](../warmup/README.uk.md) | Матеріали, що здаються на етапі Warm-up                 |
 | [../reports/](../reports/)                       | Звіти крос-валідації. `cv_ensemble.json` є поточним     |

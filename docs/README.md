@@ -22,7 +22,6 @@ Elements for Circular RNA* of the KSE Winter Omics Hackathon 2026.
 
 | Path                                       | Contents                                                        |
 | ------------------------------------------ | --------------------------------------------------------------- |
-| [internal/roadmap.md](internal/roadmap.md) | Team plan, open ideas and questions for the organizers          |
 | [../data/README.md](../data/README.md)     | Where the organizer data goes and which columns the code reads  |
 | [../warmup/README.md](../warmup/README.md) | Deliverables of the Warm-up stage                               |
 | [../reports/](../reports/)                 | Cross-validation reports. `cv_ensemble.json` is the current one |
