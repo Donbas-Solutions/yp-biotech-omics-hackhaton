@@ -38,7 +38,7 @@ on a laptop.
    `scripts/check_submission.py --reference`. See [usage](../usage.md).
 4. Submit `submission_Donbas_Solutions.csv` through the organizers' channel. The file is never committed. Its
    `rel_hepa` column serves the [bonus](../bonus.md).
-5. Ask the organizers for the format of the five-minute presentation. The slides are in Ukrainian.
+5. Ask the organizers for the format of the five-minute presentation. The deck is kept outside the repository.
 
 ## Ideas, by expected score gain per hour
 

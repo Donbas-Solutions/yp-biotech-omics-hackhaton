@@ -154,7 +154,7 @@ The organizer data is not part of this repository. See the [data guide](data/REA
 ├── scripts/                submission, split and repository checks; figures; bonus comparison
 ├── tests/                  168 tests on synthetic data, plus real-data checks when the table is present
 ├── reports/                cross-validation reports (cv_ensemble.json is the current one)
-├── docs/                   documentation, figures and slides; Ukrainian twins end in .uk.md
+├── docs/                   documentation and figures; Ukrainian twins end in .uk.md
 ├── data/                   data guide; raw/ holds the organizer table and is git-ignored
 ├── models/                 trained models and the folding cache, git-ignored
 ├── warmup/                 deliverables of the Warm-up stage
@@ -296,8 +296,7 @@ covers the code only.
 | [docs/bonus.md](docs/bonus.md)                 | The hepatocyte bonus                                    |
 | [docs/development.md](docs/development.md)     | Setup, tests, lint, CI and the repository guard         |
 
-The [slides](docs/presentation.uk.html) are in Ukrainian and open in a browser. The index with reading order
-is [docs/README.md](docs/README.md).
+The index with the reading order is [docs/README.md](docs/README.md).
 
 ## Quality
 
